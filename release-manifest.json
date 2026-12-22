@@ -1,5 +1,5 @@
 {
-  "version": "0.4.0",
+  "version": "0.5.0",
   "files": {
     ".dev.vars.example": {
       "sha": "61d5cc29e956c6899fb6bc45e4b89a7596da81aa",
@@ -38,7 +38,7 @@
       "mode": "100644"
     },
     "README.md": {
-      "sha": "b6e7f8900acfdb6e225d355c35a554410aa0c1cd",
+      "sha": "7bcfea10a2db99c7f7cdec2d32d16591138ca6b9",
       "mode": "100644"
     },
     "SECURITY.md": {
@@ -58,7 +58,7 @@
       "mode": "100644"
     },
     "dashboard/e2e/mail.spec.ts": {
-      "sha": "4a0656cde6b3087c937a4662dc499c56515a41d7",
+      "sha": "c4c6b2d23e5a5b5e783da6ec6f5eb27cce305249",
       "mode": "100644"
     },
     "dashboard/e2e/phone-edition.spec.ts": {
@@ -66,47 +66,67 @@
       "mode": "100644"
     },
     "dashboard/e2e/phone.spec.ts": {
-      "sha": "993328aa694043a45c69f5632f93e0749edf10c4",
+      "sha": "0f010dcf88d835b38d79b491e133b13f51b052d1",
+      "mode": "100644"
+    },
+    "dashboard/e2e/pwa.spec.ts": {
+      "sha": "181cfd9ce05c5791f4dc75aa9f515d49ace88971",
       "mode": "100644"
     },
     "dashboard/index.html": {
-      "sha": "11c762f51107ddc0ed8059efc9f6ea031234dcce",
+      "sha": "2b4380441ac54931ea604d6607d7701f3aecbeeb",
       "mode": "100644"
     },
     "dashboard/mock/mock-api.ts": {
-      "sha": "c58aaf2d112ef66ee431580455893fdd75409c76",
+      "sha": "2ec4ad4f6d24bd1c8d840250fc7fdded5db2a2ea",
       "mode": "100644"
     },
     "dashboard/mock/mock-v1.ts": {
-      "sha": "3089015363a63aaace5797d1e9b431a6f75d0b7f",
+      "sha": "0dfa9911edf997489ff5557c922c55b5d5fabf50",
       "mode": "100644"
     },
     "dashboard/playwright.config.ts": {
-      "sha": "e23955601ab03269be1a6b4da3d1a1fb88adf43a",
+      "sha": "d244db500d0a9fa67b60c949e7cff486b51a8772",
       "mode": "100644"
     },
     "dashboard/public/avatar-georg.svg": {
       "sha": "8c3d24a9fb675a5a75bc740fc8cda06e59dfd1fe",
       "mode": "100644"
     },
+    "dashboard/public/icons/mail-192.png": {
+      "sha": "1aeeba4e5ce44d006b4a507ade829c72d46a533f",
+      "mode": "100644"
+    },
+    "dashboard/public/icons/mail-512.png": {
+      "sha": "ef69dbc4d031a97dee994cf42aaa1eee8fe1e1a1",
+      "mode": "100644"
+    },
+    "dashboard/public/icons/mail-maskable-512.png": {
+      "sha": "85997ab013de004689e727732eac710763b2169b",
+      "mode": "100644"
+    },
+    "dashboard/public/manifest.webmanifest": {
+      "sha": "729dbc4c0fa6e5e92ecb942e248159815c1a7363",
+      "mode": "100644"
+    },
     "dashboard/src/api/client.ts": {
-      "sha": "6cf26149ce6912436d3becc0d603bb50b8b81832",
+      "sha": "eaa056de45d95a0baba32b8562f9fa656ef0d698",
       "mode": "100644"
     },
     "dashboard/src/api/queries.ts": {
-      "sha": "91a89281d6b63cf83464f76322ec3894e6424326",
+      "sha": "05d05cb09e437bd38f0f1f8b56ac661c2b89743b",
       "mode": "100644"
     },
     "dashboard/src/api/types.ts": {
-      "sha": "1dbef02c6f7b6f0b6f202945a0c9c0d981d46547",
+      "sha": "1b6ca80d903da1636e7d611f8f32a5fcc571975e",
       "mode": "100644"
     },
     "dashboard/src/components/AliasSettings.tsx": {
-      "sha": "0e1a54d9c78eb19300fa972cfaaba68c7356c75e",
+      "sha": "9217473bbcf7d3f8c93e721ff979290ebcf95ef5",
       "mode": "100644"
     },
     "dashboard/src/components/App.tsx": {
-      "sha": "8a910467565feffe1a66856e19e7438edaf63d6c",
+      "sha": "81219ec725f139d60020acdee67facf7ad3270c6",
       "mode": "100644"
     },
     "dashboard/src/components/Brand.tsx": {
@@ -134,23 +154,31 @@
       "mode": "100644"
     },
     "dashboard/src/components/MailView.tsx": {
-      "sha": "e62dde7b86ce1f6e8137beca477af3f4ae7cbf8a",
+      "sha": "5b5a22b1a890f7fce1a8cf63d64e6ba2ad3c3beb",
       "mode": "100644"
     },
     "dashboard/src/components/MessageDetail.tsx": {
-      "sha": "f17ad21c6ac6f8ce09ca75c4d52a1dbdd7ed852e",
+      "sha": "df1ec9fc6b40574fa9374a841cdfcf58a14b045c",
       "mode": "100644"
     },
     "dashboard/src/components/MessageList.tsx": {
       "sha": "956daebee4945e226343c3385a0b38184949c5ad",
       "mode": "100644"
     },
+    "dashboard/src/components/MessageSource.tsx": {
+      "sha": "12c8fd69e455851aefaf9f62b6a37fb9a0c88329",
+      "mode": "100644"
+    },
     "dashboard/src/components/MobileNav.tsx": {
-      "sha": "d72750f8c692ce56c6a0583512c47475159a4fee",
+      "sha": "4442c219507730b5cd8cea39c1e78600dcd7cfa3",
       "mode": "100644"
     },
     "dashboard/src/components/NotificationsView.tsx": {
       "sha": "5cb79b9651e34fa221a2390180ded98696ad2f4f",
+      "mode": "100644"
+    },
+    "dashboard/src/components/PlanLink.tsx": {
+      "sha": "dfb08f244db859f24db163f58c77ea10f64905c9",
       "mode": "100644"
     },
     "dashboard/src/components/PreferenceSync.tsx": {
@@ -162,7 +190,7 @@
       "mode": "100644"
     },
     "dashboard/src/components/SettingsDialog.tsx": {
-      "sha": "c9127bce7afca2cacd4585df1b562c7d504e2b51",
+      "sha": "3024f3b2029430559770d63f698d4a08eb2a9c20",
       "mode": "100644"
     },
     "dashboard/src/components/SetupView.tsx": {
@@ -170,11 +198,11 @@
       "mode": "100644"
     },
     "dashboard/src/components/Sidebar.tsx": {
-      "sha": "0ebc2134cf7d58bc42d2f84be07b08d6a2970c77",
+      "sha": "1a713c13e2b246ae1e4b647cf29924d81d71f176",
       "mode": "100644"
     },
     "dashboard/src/components/Toasts.tsx": {
-      "sha": "c0ca67791b362b157c8cfd792e0ae07e4f19a542",
+      "sha": "48732a4fddf818ec2560c8208885b04e9280a072",
       "mode": "100644"
     },
     "dashboard/src/components/Tooltip.tsx": {
@@ -205,6 +233,10 @@
       "sha": "df933f5a132b88417aa97bd6bcbff71f76f7401c",
       "mode": "100644"
     },
+    "dashboard/src/editions/gate.tsx": {
+      "sha": "badedceb8001fda3eccce12bfbacd1a38a163eab",
+      "mode": "100644"
+    },
     "dashboard/src/editions/workspace.tsx": {
       "sha": "9e1d78c07229ba0dfc4ef536d51420e593fdfc24",
       "mode": "100644"
@@ -218,19 +250,23 @@
       "mode": "100644"
     },
     "dashboard/src/i18n/en.ts": {
-      "sha": "50e7b2eda49feddde237836a6d536e6639e041fb",
+      "sha": "e23206619542d69b49879267407d1d3be7a16324",
       "mode": "100644"
     },
     "dashboard/src/i18n/es-419.ts": {
-      "sha": "54885728b3d6b66ddfe4349840f00fbde40e0343",
+      "sha": "57f69c6d96c1af0abd27c86c0c6ca036e2cbb351",
       "mode": "100644"
     },
     "dashboard/src/i18n/pt-BR.ts": {
-      "sha": "fc4bfd9e7f30bc4daa24e3268cde0bd902205449",
+      "sha": "6ef33dc11339e026405d32d3a777b6ce229025d4",
       "mode": "100644"
     },
     "dashboard/src/i18n/translate.ts": {
-      "sha": "ad1ab01b7dc8f84af8768ebe26bbe449d8c2eeb8",
+      "sha": "daee9fb6e87d4401dd747d504e0b3a2d2fbb18a8",
+      "mode": "100644"
+    },
+    "dashboard/src/lib/account-dialog.ts": {
+      "sha": "c3247c1801fddba517338e52721291919df28793",
       "mode": "100644"
     },
     "dashboard/src/lib/attachments.ts": {
@@ -258,7 +294,7 @@
       "mode": "100644"
     },
     "dashboard/src/lib/format.ts": {
-      "sha": "8969c0fe6f47a16cf08337345475bbd98ddfe34a",
+      "sha": "bfe828c22fcea81b05d2cabb249aa47273f1cf2f",
       "mode": "100644"
     },
     "dashboard/src/lib/mail-archive.ts": {
@@ -269,8 +305,16 @@
       "sha": "5f416c09e1f014b062259b5305c0387053024a63",
       "mode": "100644"
     },
+    "dashboard/src/lib/message-source.ts": {
+      "sha": "8bfad8d80499b84363ae51fbbf15834a2353ffc9",
+      "mode": "100644"
+    },
     "dashboard/src/lib/preferences.ts": {
       "sha": "7bdcf39b0bc2423b8124639921724fc5e231fd98",
+      "mode": "100644"
+    },
+    "dashboard/src/lib/pwa.ts": {
+      "sha": "22747e9017258daa2f49c54ff2e8782e9b57a2be",
       "mode": "100644"
     },
     "dashboard/src/lib/recipients.ts": {
@@ -285,6 +329,14 @@
       "sha": "cd6e0907bb88c95ef69b383375ae7442878b2651",
       "mode": "100644"
     },
+    "dashboard/src/lib/sender-authentication.ts": {
+      "sha": "0092c13cdc7c8b68c6f8c9503cbb33498d681a42",
+      "mode": "100644"
+    },
+    "dashboard/src/lib/shell-cache.ts": {
+      "sha": "832f9e40fab1b39d4f110b2b6cac124521e6eb0d",
+      "mode": "100644"
+    },
     "dashboard/src/lib/sounds.ts": {
       "sha": "0898ef8cb2c7627a42968130a3a5d23c6d7a6428",
       "mode": "100644"
@@ -294,11 +346,15 @@
       "mode": "100644"
     },
     "dashboard/src/main.tsx": {
-      "sha": "5fd92a035d5e8b7b1d7705c3b0d413bcef597425",
+      "sha": "b23f3d2d7a9f70921d272038e44ccf35b8f5ca44",
+      "mode": "100644"
+    },
+    "dashboard/src/service-worker.ts": {
+      "sha": "106bde9c5e3fcd5fc2a0a33af18dcfe417eefe98",
       "mode": "100644"
     },
     "dashboard/src/styles.css": {
-      "sha": "3c78be84e902181ea9b58c0afa28ef5ab58a5884",
+      "sha": "a982885213460b0c2787443970a90df9277a5095",
       "mode": "100644"
     },
     "dashboard/test/aliases-and-retry.test.ts": {
@@ -349,12 +405,32 @@
       "sha": "d11d5048312739710713f284b1e7b146ec19c33a",
       "mode": "100644"
     },
+    "dashboard/test/message-source.test.ts": {
+      "sha": "fd8e7bc9c62382fb2cbd50cc257b4f99c03d60e9",
+      "mode": "100644"
+    },
     "dashboard/test/neon-tokens.test.ts": {
       "sha": "956fa5d7574f552f891f347724eb961012403f0e",
       "mode": "100644"
     },
+    "dashboard/test/plan-link.test.ts": {
+      "sha": "d145c20c057598f2396c8355b1d846ea026e10f7",
+      "mode": "100644"
+    },
     "dashboard/test/preferences.test.ts": {
       "sha": "3214e04dbf33e766e5410fdec4b2b04e6f015866",
+      "mode": "100644"
+    },
+    "dashboard/test/pwa.test.ts": {
+      "sha": "2ad65e9ab8b21ad7d5c63385940c953dc01fb3df",
+      "mode": "100644"
+    },
+    "dashboard/test/sender-authentication.test.ts": {
+      "sha": "c726a7c6e58dfff8883902efc6d7af26db56bfa6",
+      "mode": "100644"
+    },
+    "dashboard/test/shell-cache.test.ts": {
+      "sha": "6d26a663f85b6379b9cf9fc0d479dea10739a798",
       "mode": "100644"
     },
     "dashboard/test/sounds.test.ts": {
@@ -370,7 +446,7 @@
       "mode": "100644"
     },
     "dashboard/vite.config.ts": {
-      "sha": "b38ac2e84ce2ae5ba23690bcf505e32a9f9e58cf",
+      "sha": "c48c5e70b886bb68c86c08d6b34c2fa904791ea0",
       "mode": "100644"
     },
     "docs/images/install/01-deploy-project.png": {
@@ -422,7 +498,7 @@
       "mode": "100644"
     },
     "docs/self-hosting.md": {
-      "sha": "9796d9ea04f2b007a4b710456200ad598efd4345",
+      "sha": "ba90e584aeb432f75372c6ca9e0d0a61c29bc41a",
       "mode": "100644"
     },
     "drizzle.config.ts": {
@@ -430,7 +506,7 @@
       "mode": "100644"
     },
     "llms.txt": {
-      "sha": "c1ffc250bc28efe0c3fffe623ff14bdb69924bb0",
+      "sha": "2a8d322365bf767e7015cafe4cdf7905c3c29a38",
       "mode": "100644"
     },
     "migrations/0000_init.sql": {
@@ -581,6 +657,50 @@
       "sha": "85681effe2da2a90b876787433101d81e0d5fa9e",
       "mode": "100644"
     },
+    "migrations/0037_subscriptions.sql": {
+      "sha": "e8c1dd7666b5bc5386d8eb0d5a7cb9527ef1d5e7",
+      "mode": "100644"
+    },
+    "migrations/0038_user_accounts.sql": {
+      "sha": "b39ac54ffb277cf7478e61ed4b2c50c04fc368a9",
+      "mode": "100644"
+    },
+    "migrations/0039_account_onboarding.sql": {
+      "sha": "d876cab5d3f1eb4b7b4d0111e3b697f364f25148",
+      "mode": "100644"
+    },
+    "migrations/0040_device_connections.sql": {
+      "sha": "fef22c47bc244d2859c15cfd06c07b9fd80e2677",
+      "mode": "100644"
+    },
+    "migrations/0041_auto_submitted.sql": {
+      "sha": "2586b15631cc77c7a80e76fe8efc8cde481c31ce",
+      "mode": "100644"
+    },
+    "migrations/0042_feedback_reports.sql": {
+      "sha": "12b8ae84da7668026e65957d59b181d7ff471fae",
+      "mode": "100644"
+    },
+    "migrations/0043_notify_questions.sql": {
+      "sha": "7d545a2bbe5fb9f67cb76c54a1ffe6dc1e54781c",
+      "mode": "100644"
+    },
+    "migrations/0044_pro_max_and_ai_cap.sql": {
+      "sha": "01e77df54583d7aae70eeb78661648db4bd686c3",
+      "mode": "100644"
+    },
+    "migrations/0045_sensitive_mail.sql": {
+      "sha": "da31ca5a975de8d06a374312cd469a4396567a34",
+      "mode": "100644"
+    },
+    "migrations/0046_delivery_status.sql": {
+      "sha": "d5eef5d2adbb97b54de31a60ff8b1dc2288bda4d",
+      "mode": "100644"
+    },
+    "migrations/0047_support_messages.sql": {
+      "sha": "7fc0225f042e3fa26ec94a15aa92b9b1bb383b56",
+      "mode": "100644"
+    },
     "migrations/meta/0000_snapshot.json": {
       "sha": "89751bfed61254d9d16e5852814fa115f063819c",
       "mode": "100644"
@@ -729,20 +849,68 @@
       "sha": "d23a674e0b952c0c31f1bc45d1d2a2265f3a2ef0",
       "mode": "100644"
     },
+    "migrations/meta/0037_snapshot.json": {
+      "sha": "231dfdfb28bdb68bd811bd69ac76391dd20e72a9",
+      "mode": "100644"
+    },
+    "migrations/meta/0038_snapshot.json": {
+      "sha": "da4ee91a2214d84cb5b158e0c20da84fdc2c7eab",
+      "mode": "100644"
+    },
+    "migrations/meta/0039_snapshot.json": {
+      "sha": "271840f5e96d321cc8fafc3004972f1356b973bd",
+      "mode": "100644"
+    },
+    "migrations/meta/0040_snapshot.json": {
+      "sha": "02a5b37f14a30b643039fad7987a5861490eef75",
+      "mode": "100644"
+    },
+    "migrations/meta/0041_snapshot.json": {
+      "sha": "bb13798af1da75e6f7b7e61ee112a320b378277b",
+      "mode": "100644"
+    },
+    "migrations/meta/0042_snapshot.json": {
+      "sha": "3a5fe0fe88e5e753f7b70593049447ed183078e6",
+      "mode": "100644"
+    },
+    "migrations/meta/0043_snapshot.json": {
+      "sha": "60eef10a85b1971fee8b66c0030eec9dc4a4f2c0",
+      "mode": "100644"
+    },
+    "migrations/meta/0044_snapshot.json": {
+      "sha": "f4eb440e0c06609a6eead11c1a089ba7f1f0c9b6",
+      "mode": "100644"
+    },
+    "migrations/meta/0045_snapshot.json": {
+      "sha": "358ba13b9acf8b32ce2c47e8de1d84e96de2f0de",
+      "mode": "100644"
+    },
+    "migrations/meta/0046_snapshot.json": {
+      "sha": "2ee3527f9d45bd34705425aa02cb880c21114674",
+      "mode": "100644"
+    },
+    "migrations/meta/0047_snapshot.json": {
+      "sha": "7ed93af6866f517be3220d4a2c012ffdd2ac42ff",
+      "mode": "100644"
+    },
     "migrations/meta/_journal.json": {
-      "sha": "c156b12a0ede2a214a4acf68a5c067f7f99c3f20",
+      "sha": "60964faa3b781cccab4581dba0a4a798a4918e5e",
       "mode": "100644"
     },
     "package.json": {
-      "sha": "a07eca687ed52a1f3808ee602a7ccfb819a2f99a",
+      "sha": "f5552dc27392f8c86c7e42b927c5c57f98e0ed90",
       "mode": "100644"
     },
     "pnpm-lock.yaml": {
-      "sha": "14a2bde894998e8fc09d5f20fe0306dc5a84ec67",
+      "sha": "369d7c0fdb031d210ae117fcaf55df67b23a7227",
       "mode": "100644"
     },
     "pnpm-workspace.yaml": {
       "sha": "d592c5173314ff5668d6e44840705082633fa36d",
+      "mode": "100644"
+    },
+    "scripts/check-coverage-pragmas.mjs": {
+      "sha": "98c4701206fd869eb92de36efdd23b0c288bd2bf",
       "mode": "100644"
     },
     "scripts/check-invisible-characters.mjs": {
@@ -754,7 +922,7 @@
       "mode": "100644"
     },
     "src/worker/config.ts": {
-      "sha": "f52148efdb69267b932d535a4a15544a55de4df2",
+      "sha": "16a3a0bcd85b8e996b9d4f27a06c0b9cc1c719b0",
       "mode": "100644"
     },
     "src/worker/crypto.ts": {
@@ -762,15 +930,15 @@
       "mode": "100644"
     },
     "src/worker/dashboard/content-security-policy.ts": {
-      "sha": "9bd32e540f9b492c6b0505c0bc23f7e34fd5d6fe",
+      "sha": "1fb81c1fe99c7e2f3a608ff233925db66f5fd8a3",
       "mode": "100644"
     },
     "src/worker/dashboard/dashboard-assets.ts": {
-      "sha": "d02b93ec7fded109edf3d17b6ce4f434eb9f8c5e",
+      "sha": "f13818d63d15422a2fe8e7b9dc5ad25fbc9e220f",
       "mode": "100644"
     },
     "src/worker/dashboard/dashboard-session.ts": {
-      "sha": "ec683942fa1b1ca94965e5054475ebfab38ab5e8",
+      "sha": "d3b2e43153bec066ff5cf07d893944910d61ed3c",
       "mode": "100644"
     },
     "src/worker/dashboard/mail-aliases.ts": {
@@ -786,7 +954,7 @@
       "mode": "100644"
     },
     "src/worker/dashboard/mail-import.ts": {
-      "sha": "5d9db48107969754df97c559c332e48626473ac6",
+      "sha": "ea09449ad02fbfa3405f133ad0639a00aced2fa3",
       "mode": "100644"
     },
     "src/worker/dashboard/mail-maintenance.ts": {
@@ -806,11 +974,11 @@
       "mode": "100644"
     },
     "src/worker/dashboard/mailbox-routes.ts": {
-      "sha": "ffeed001329911e96c2695538d34fb7133066dd2",
+      "sha": "d2ed7849af273fefe276a5c5f438737ac04d8fbb",
       "mode": "100644"
     },
     "src/worker/dashboard/preferences.ts": {
-      "sha": "e93a8852a5a9f2ec53d833013e65530b15f07a3e",
+      "sha": "d3d424271e8a733f279a61f8a76d80791f94163b",
       "mode": "100644"
     },
     "src/worker/dashboard/setup-routes.ts": {
@@ -826,7 +994,7 @@
       "mode": "100644"
     },
     "src/worker/db/schema.ts": {
-      "sha": "23081bbdb39f4f9882d2c63f344b24efb56d216c",
+      "sha": "3d1a594ebd09f4a2322e6e93528f9bdf5ba66238",
       "mode": "100644"
     },
     "src/worker/docs-url.ts": {
@@ -835,6 +1003,10 @@
     },
     "src/worker/email/analyze-content.ts": {
       "sha": "0c0735121bd8995fa9b1fb4d4875df3ccb4c74ff",
+      "mode": "100644"
+    },
+    "src/worker/email/auto-submitted.ts": {
+      "sha": "b786b7c50b5fc95e1e49f0fa04bcc584884d6d4b",
       "mode": "100644"
     },
     "src/worker/email/email-address.ts": {
@@ -862,11 +1034,11 @@
       "mode": "100644"
     },
     "src/worker/email/parse-email.ts": {
-      "sha": "4dc9dec49c06169d49e2ee033a558dea4127763b",
+      "sha": "acc3b15bd126bf0d24593036a87e250d3d46be0d",
       "mode": "100644"
     },
     "src/worker/email/receive-email.ts": {
-      "sha": "85f1b2bb4d21529b1e86f57a8a665971a88c0ed7",
+      "sha": "f8382da87900623ffe02921dbf10f48167ee21cc",
       "mode": "100644"
     },
     "src/worker/email/risk-signals.ts": {
@@ -879,6 +1051,10 @@
     },
     "src/worker/email/sender-rules.ts": {
       "sha": "fd74d463b9e87bf2241d04e7831e0042ab5ddf16",
+      "mode": "100644"
+    },
+    "src/worker/email/sensitive-mail.ts": {
+      "sha": "5e874b3a24d6eaf07fe5daba56349cee4099a87a",
       "mode": "100644"
     },
     "src/worker/email/spam-verdict.ts": {
@@ -930,15 +1106,15 @@
       "mode": "100644"
     },
     "src/worker/http/validation.ts": {
-      "sha": "6104e3c63614ed1c8cce99161ce4641f138dce5a",
+      "sha": "d209f8a89254e8468033efc8775e7ab0225f2d2c",
       "mode": "100644"
     },
     "src/worker/ids.ts": {
-      "sha": "2c113e623f25c28d6b371492333bf88c62c3efd7",
+      "sha": "66cf18b145fba00970f636f03d521c037ab0b4e0",
       "mode": "100644"
     },
     "src/worker/mail-app.ts": {
-      "sha": "d8842eaec1b7fc69a3288c014d80b637ef21e481",
+      "sha": "c06d8699d4686d7bd83d9d0da4f7318c3b284638",
       "mode": "100644"
     },
     "src/worker/mail-index.ts": {
@@ -954,7 +1130,7 @@
       "mode": "100644"
     },
     "src/worker/messages/message-access.ts": {
-      "sha": "7d909ff942a2456b5480baea89f7664251795d7a",
+      "sha": "f72b92489d05c829b04c8aca59ddde87153c9aff",
       "mode": "100644"
     },
     "src/worker/messages/sender-trust.ts": {
@@ -965,12 +1141,16 @@
       "sha": "c931ed108d41b0fce028d5481456a3087ec5fd3f",
       "mode": "100644"
     },
+    "src/worker/sending/aws-signature.ts": {
+      "sha": "b3e8d654589b5b3f1a7c26db2253156021c846e3",
+      "mode": "100644"
+    },
     "src/worker/sending/cloudflare-sender.ts": {
       "sha": "645d79e4948fdabe330bbff7bf72eabd007c09c5",
       "mode": "100644"
     },
     "src/worker/sending/create-mail-sender.ts": {
-      "sha": "587afbc2ea75e4d2243663c165296dd982ec4192",
+      "sha": "afd056dedc588438452e40f662cdeefcb285f2c8",
       "mode": "100644"
     },
     "src/worker/sending/mail-sender.ts": {
@@ -983,6 +1163,10 @@
     },
     "src/worker/sending/resend-sender.ts": {
       "sha": "f747715ef5f63484f44766fe73bd4cfa624f57e0",
+      "mode": "100644"
+    },
+    "src/worker/sending/ses-sender.ts": {
+      "sha": "d376f5407745504a352305536949bec09294a58b",
       "mode": "100644"
     },
     "src/worker/storage/raw-messages.ts": {
@@ -1010,11 +1194,15 @@
       "mode": "100644"
     },
     "test/access-session.ts": {
-      "sha": "f014e84181aeb778e8827bb63db0153b316eaae7",
+      "sha": "c81e4ca97ffb3b34bb2d42055f44b71ee3012579",
       "mode": "100644"
     },
     "test/apply-migrations.ts": {
       "sha": "29e49adc75ac3f05015c8dd90d679aa73ba5f819",
+      "mode": "100644"
+    },
+    "test/e2e/access-cookie.test.ts": {
+      "sha": "804e0c990d8e5d870e7b3bb38e4c8914f6395462",
       "mode": "100644"
     },
     "test/e2e/aliases.test.ts": {
@@ -1022,7 +1210,7 @@
       "mode": "100644"
     },
     "test/e2e/dashboard-assets.test.ts": {
-      "sha": "5844e52c1bb335a43ac8ea171e6e30dddc6c8528",
+      "sha": "932cc4323849facc50522a7f807d01b006256d83",
       "mode": "100644"
     },
     "test/e2e/mail-maintenance.test.ts": {
@@ -1038,11 +1226,11 @@
       "mode": "100644"
     },
     "test/e2e/personal-mailbox.test.ts": {
-      "sha": "7ceb9d04866db705976497f9cf434605bdfc3f3e",
+      "sha": "632e6fcb95abe5d8f3657d750c792d7efc066931",
       "mode": "100644"
     },
     "test/e2e/preferences.test.ts": {
-      "sha": "18ce755cd430e7a34f16df6876944b57542d0306",
+      "sha": "64a03e6baf319aeabb266d29996ce9c4827c610a",
       "mode": "100644"
     },
     "test/e2e/setup.test.ts": {
@@ -1054,7 +1242,7 @@
       "mode": "100644"
     },
     "test/env.d.ts": {
-      "sha": "2d72bf0604cee326b9ea455de595dbbd2af19d59",
+      "sha": "22434d5958685c508ed75cde6e5e7286cf1e47af",
       "mode": "100644"
     },
     "test/mail-helpers.ts": {
@@ -1067,6 +1255,10 @@
     },
     "test/mailbox-owner.ts": {
       "sha": "8558c7fd6820ab7676d83352a66bc22b650570a0",
+      "mode": "100644"
+    },
+    "test/unit/auto-submitted.test.ts": {
+      "sha": "1e1ba5f0eb4f67f90f4de4a67390fc191d5d0c62",
       "mode": "100644"
     },
     "test/unit/cloudflare-sender.test.ts": {
@@ -1098,7 +1290,7 @@
       "mode": "100644"
     },
     "test/unit/mail-providers.test.ts": {
-      "sha": "a977dd23ff25b662968ecb0d0ddeadf0f6df3bad",
+      "sha": "a28c3ed15e8cb138f5395d2751e9721fa52e5805",
       "mode": "100644"
     },
     "test/unit/mail-search.test.ts": {
@@ -1114,7 +1306,7 @@
       "mode": "100644"
     },
     "test/unit/message-access.test.ts": {
-      "sha": "42aebf379913059ee1c2db2f9bfc96c66b35b4c4",
+      "sha": "5905d5ec7deef95a9a57e3c0d194f6bc70f615cb",
       "mode": "100644"
     },
     "test/unit/personal-storage.test.ts": {
@@ -1143,6 +1335,14 @@
     },
     "test/unit/sender-trust.test.ts": {
       "sha": "8b494c639185555f394394c5a3029f0af2ab4028",
+      "mode": "100644"
+    },
+    "test/unit/sensitive-mail.test.ts": {
+      "sha": "f1aa71b0d667dc56c9313ff415901198e2ad3a17",
+      "mode": "100644"
+    },
+    "test/unit/ses-sender.test.ts": {
+      "sha": "2b230cb644aa4a1247001921883ca87f9f92cf0b",
       "mode": "100644"
     },
     "test/unit/setup.test.ts": {
@@ -1394,7 +1594,7 @@
       "mode": "100644"
     },
     "vitest.config.ts": {
-      "sha": "484416488c8f891f4540ac58dbe1e052f2224133",
+      "sha": "b5d0ac0be6a209810a35656b74efada7ae04014f",
       "mode": "100644"
     },
     "wrangler.jsonc": {

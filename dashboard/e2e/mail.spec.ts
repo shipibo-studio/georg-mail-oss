@@ -15,6 +15,27 @@ test("opens a message with its detected code, verified sender and copy", async (
   await expect(page.getByText("Code copied")).toBeVisible();
 });
 
+test("a received message shows SPF, DKIM and DMARC under the sender, and a forged one says which failed", async ({
+  page,
+}) => {
+  await openInbox(page);
+  await row(page, "Your verification code").click();
+  const checks = page.getByRole("list", { name: "Sender checks" });
+  await expect(checks.getByRole("listitem")).toHaveText([
+    "SPF ✓SPF passed",
+    "DKIM ✓DKIM passed",
+    "DMARC ✓DMARC passed",
+  ]);
+
+  await row(page, "Hostile HTML").click();
+  await expect(checks.getByRole("listitem")).toHaveText([
+    "SPF ✗SPF failed",
+    "DKIM –DKIM not checked",
+    "DMARC ✗DMARC failed",
+  ]);
+  await expect(checks.locator('[data-tone="fail"]')).toHaveCount(2);
+});
+
 test("email HTML runs no code and loads no tracker until the owner asks", async ({ page, safety }) => {
   await openInbox(page);
   await row(page, "Hostile HTML").click();
@@ -37,6 +58,38 @@ test("email HTML runs no code and loads no tracker until the owner asks", async 
   await page.getByRole("button", { name: "Load images" }).click();
   await expect.poll(() => safety.externalRequests.some((url) => url.includes("tracker.evil.test"))).toBe(true);
   expect(await page.evaluate(() => (window as unknown as { __pwned?: string }).__pwned)).toBeUndefined();
+});
+
+test("the Original tab shows the source as plain text, headers first, invisible characters written out", async ({
+  page,
+  safety,
+}) => {
+  await openInbox(page);
+  await row(page, "Hostile HTML").click();
+  await page.getByRole("tab", { name: "Original" }).click();
+  await expect(page.getByRole("tab", { name: "Original" })).toHaveAttribute("aria-selected", "true");
+
+  const headers = page.getByRole("region", { name: "Headers" });
+  await expect(headers).toContainText("Authentication-Results: mx.cloudflare.net; dkim=none");
+  await expect(headers).toContainText("Subject: Hostile HTML");
+  // The right-to-left override that would flip the address reads as its code point.
+  await expect(headers).toContainText("Reply-To: support@bank.example⟨U+202E⟩moc.live");
+  await expect(page.getByText("1 invisible character is shown as ⟨U+…⟩")).toBeVisible();
+
+  // The body is text: its markup shows as characters, runs nothing and loads nothing.
+  const body = page.getByRole("region", { name: "Body" });
+  await expect(body).toContainText("<p>Hostile body</p>");
+  await expect(page.locator(".message-source").locator("script, img, iframe, a")).toHaveCount(0);
+  expect(safety.externalRequests.filter((url) => url.includes("tracker.evil.test"))).toEqual([]);
+
+  await page.locator(".message-source").getByRole("button", { name: "Copy" }).click();
+  await expect(page.getByText("Original copied")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain("Subject: Hostile HTML");
+
+  // A verified sender's original shows its passing checks.
+  await row(page, "Your verification code").click();
+  await page.getByRole("tab", { name: "Original" }).click();
+  await expect(page.getByRole("region", { name: "Headers" })).toContainText("dmarc=pass header.from=acme.dev");
 });
 
 test("composes with recipient chips, validates and sends", async ({ page }) => {
@@ -422,24 +475,39 @@ test("⌘K searches the mail for whatever was typed", async ({ page }) => {
   await expect(page.locator("button.msg")).toHaveCount(2);
 });
 
-test("times are 24-hour by default, and 12-hour with AM/PM once chosen in Settings", async ({ page }) => {
-  await openInbox(page);
-  // A message from minutes ago shows its time of day.
-  const time = row(page, "Your verification code").locator("time");
-  await expect(time).toHaveText(/^\d{2}:\d{2}$/);
+/**
+ * The time zone where it is about noon now. The list shows a time of day only for today's mail, so
+ * in a fixed zone a message from minutes ago would show its weekday just after midnight.
+ */
+function noonTimeZone(now = new Date()): string {
+  const hoursAhead = 12 - now.getUTCHours();
+  // The signs of the Etc zones are reversed: Etc/GMT-5 is five hours ahead of UTC.
+  if (hoursAhead === 0) return "Etc/GMT";
+  return hoursAhead > 0 ? `Etc/GMT-${hoursAhead}` : `Etc/GMT+${-hoursAhead}`;
+}
 
-  await page.getByRole("button", { name: "Settings" }).click();
-  const dialog = page.getByRole("dialog", { name: "Settings" });
-  const clock = dialog.getByLabel("Time format");
-  await expect(clock).toHaveValue("24h");
-  await expect(clock.locator("option")).toHaveText(["24-hour (14:30)", "12-hour (2:30 PM)"]);
-  await clock.selectOption("12h");
-  await page.keyboard.press("Escape");
-  await expect(time).toHaveText(/^\d{1,2}:\d{2}\s?[AP]M$/);
+test.describe("the time format", () => {
+  test.use({ timezoneId: noonTimeZone() });
 
-  await page.reload();
-  await expect(row(page, "Your verification code").locator("time")).toHaveText(/[AP]M$/);
-  await page.evaluate(() => localStorage.clear());
+  test("times are 24-hour by default, and 12-hour with AM/PM once chosen in Settings", async ({ page }) => {
+    await openInbox(page);
+    // A message from minutes ago shows its time of day.
+    const time = row(page, "Your verification code").locator("time");
+    await expect(time).toHaveText(/^\d{2}:\d{2}$/);
+
+    await page.getByRole("button", { name: "Settings" }).click();
+    const dialog = page.getByRole("dialog", { name: "Settings" });
+    const clock = dialog.getByLabel("Time format");
+    await expect(clock).toHaveValue("24h");
+    await expect(clock.locator("option")).toHaveText(["24-hour (14:30)", "12-hour (2:30 PM)"]);
+    await clock.selectOption("12h");
+    await page.keyboard.press("Escape");
+    await expect(time).toHaveText(/^\d{1,2}:\d{2}\s?[AP]M$/);
+
+    await page.reload();
+    await expect(row(page, "Your verification code").locator("time")).toHaveText(/[AP]M$/);
+    await page.evaluate(() => localStorage.clear());
+  });
 });
 
 test("imports a Zoho export zip with dates kept, and skips what is already here", async ({ page }) => {
@@ -522,6 +590,8 @@ test("imports an mbox into Sent", async ({ page }) => {
     "",
   ].join("\n");
   await page.goto("/dashboard/sent");
+  // Shortcuts work once the dashboard is on screen, as for a person.
+  await expect(page.locator(".sidebar")).toBeVisible();
   await page.keyboard.press("ControlOrMeta+k");
   await page.keyboard.type("import mail");
   await page.keyboard.press("Enter");
@@ -592,7 +662,9 @@ test("mail too large to preview offers its original", async ({ page }) => {
   await openInbox(page);
   await row(page, "Fotos del lanzamiento").click();
   await expect(page.getByText("Too large to preview")).toBeVisible();
-  await expect(page.getByRole("tab")).toHaveCount(0);
+  // No body to show, but its original still has every header.
+  await expect(page.getByRole("tab")).toHaveText(["Original"]);
+  await expect(page.getByRole("region", { name: "Headers" })).toContainText("Subject: Fotos del lanzamiento (24 MB)");
   const [download] = await Promise.all([
     page.waitForEvent("download"),
     page.locator(".large-mail").getByRole("link", { name: "Download original (.eml)" }).click(),
@@ -853,7 +925,7 @@ test("display preferences follow the person to another browser", async ({ page, 
   await page.getByRole("button", { name: "Settings" }).click();
   const settings = page.getByRole("dialog", { name: "Settings" });
   const saved = page.waitForRequest(
-    (request) => request.method() === "PUT" && request.url().endsWith("/dashboard/api/mailbox/preferences"),
+    (request) => request.method() === "PUT" && request.url().endsWith("/dashboard/api/preferences"),
   );
   await settings.getByLabel("Sender avatars").selectOption("initials");
   await settings.getByLabel("Time format").selectOption("12h");
@@ -874,7 +946,7 @@ test("display preferences follow the person to another browser", async ({ page, 
 test("a browser's own preferences are saved the first time, when the server has none", async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("georg-mail.avatar-style", "initials"));
   const saved = page.waitForRequest(
-    (request) => request.method() === "PUT" && request.url().endsWith("/dashboard/api/mailbox/preferences"),
+    (request) => request.method() === "PUT" && request.url().endsWith("/dashboard/api/preferences"),
   );
   await openInbox(page);
   expect((await saved).postDataJSON()).toMatchObject({ avatars: "initials" });
@@ -1074,7 +1146,7 @@ test("presses and events make their sounds, and one switch in Settings silences 
 
   await page.getByRole("button", { name: "Settings" }).click();
   const saved = page.waitForRequest(
-    (request) => request.url().endsWith("/dashboard/api/mailbox/preferences") && request.method() === "PUT",
+    (request) => request.url().endsWith("/dashboard/api/preferences") && request.method() === "PUT",
   );
   const before = (await sounds()).length;
   await page.getByRole("switch", { name: "Interface sounds" }).click();

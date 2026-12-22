@@ -3,11 +3,11 @@
 import { IconAt, IconPlus, IconX } from "@tabler/icons-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
-import { ApiError } from "../api/client";
 import { useAliasChange } from "../api/queries";
 import type { Mailbox } from "../api/types";
 import { useI18n } from "../i18n/I18nProvider";
 import { BusyLabel, ButtonSpinner, busyButton } from "./controls";
+import { apiErrorMessage } from "./PlanLink";
 import { useToast } from "./Toasts";
 
 export function AliasSettings({ mailbox }: { mailbox: Mailbox }) {
@@ -17,8 +17,7 @@ export function AliasSettings({ mailbox }: { mailbox: Mailbox }) {
   const [choice, setChoice] = useState("");
   const claimable = mailbox.claimableAliases;
   const selected = claimable.includes(choice) ? choice : (claimable[0] ?? "");
-  const failed = (error: unknown) =>
-    toast(error instanceof ApiError ? error.message : t("error.generic"), { kind: "error" });
+  const failed = (error: unknown) => toast(apiErrorMessage(error, t("error.generic")), { kind: "error" });
 
   return (
     <div className="alias-settings">

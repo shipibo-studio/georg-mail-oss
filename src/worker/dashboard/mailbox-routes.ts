@@ -5,6 +5,7 @@ import { type Context, Hono } from "hono";
 import { z } from "zod";
 import {
   MAX_RECIPIENTS_PER_MESSAGE,
+  MESSAGE_SOURCE_MAX_BYTES,
   PERSONAL_ATTACHMENTS_MAX_BYTES,
   PERSONAL_ATTACHMENTS_MAX_FILES,
   PERSONAL_PENDING_UPLOADS_MAX,
@@ -43,6 +44,7 @@ import { listAttachments, presentMessage, presentMessageSummary, summaryColumns 
 import { searchColumns } from "../messages/text-folding";
 import { createMailSender } from "../sending/create-mail-sender";
 import type { OutboundAttachment } from "../sending/mail-sender";
+import { safeDashboardPath } from "./dashboard-assets";
 import { addAlias, listAliases, mailboxAddresses, removeAlias, unclaimedAddresses } from "./mail-aliases";
 import { deletePersonalMessage, folderCondition, MAIL_FOLDERS, moveMessage } from "./mail-boxes";
 import {
@@ -69,7 +71,7 @@ import {
   storeUpload,
   toBase64,
 } from "./mail-uploads";
-import { preferencesSchema, readPreferences, savePreferences } from "./preferences";
+import { readPreferences } from "./preferences";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9._:-]{8,100}$/;
@@ -111,6 +113,7 @@ const settingsSchema = z
   .refine((body) => Object.keys(body).length > 0, "Send forwardEnabled.");
 
 const aliasSchema = z.strictObject({ address: z.string().trim().max(320) });
+const openQuerySchema = z.object({ returnTo: z.string().max(500).optional() });
 
 const listQuerySchema = pageQuerySchema.extend({ folder: z.enum(MAIL_FOLDERS).default("inbox") });
 const searchSchema = z.strictObject({
@@ -229,7 +232,7 @@ async function listMessages(
   const last = page.at(-1);
   return {
     messages: page.map((row) => ({
-      ...presentMessageSummary(row, "safe", []),
+      ...presentMessageSummary(row, "safe", [], true),
       direction: row.direction,
       recipients: row.recipients,
       box: row.box,
@@ -241,7 +244,13 @@ async function listMessages(
 async function presentForOwner(context: AppContext, message: Message) {
   const attachmentRows = await listAttachments(context.get("db"), message.id);
   return {
-    ...presentMessage(message, attachmentRows, { access: "full", include: new Set(["html"]), trustedSenders: [] }),
+    ...presentMessage(message, attachmentRows, {
+      access: "full",
+      include: new Set(["html"]),
+      trustedSenders: [],
+      // The owner's own mail: nothing is withheld from its owner.
+      sensitiveAccess: true,
+    }),
     direction: message.direction,
     recipients: message.recipients,
     box: message.box,
@@ -270,6 +279,26 @@ async function readOriginal(context: AppContext, message: Message): Promise<R2Ob
   const original = message.rawObjectKey ? await context.env.MAIL_STORAGE.get(message.rawObjectKey) : null;
   if (!original) throw notFound("Original message");
   return original;
+}
+
+/**
+ * The start of the original as text, to read its headers in the dashboard. Only a range is read
+ * from R2, so even a 25 MB message costs almost no CPU. Bytes that are not UTF-8 (old 8-bit
+ * headers) show as replacement characters; the download keeps them exact.
+ */
+async function readSource(context: AppContext, message: Message) {
+  const original = message.rawObjectKey
+    ? await context.env.MAIL_STORAGE.get(message.rawObjectKey, {
+        range: { offset: 0, length: MESSAGE_SOURCE_MAX_BYTES },
+      })
+    : null;
+  if (!original) throw notFound("Original message");
+  const bytes = await original.arrayBuffer();
+  return {
+    source: new TextDecoder().decode(bytes),
+    sizeBytes: original.size,
+    truncated: original.size > bytes.byteLength,
+  };
 }
 
 /** Reserves the send in the same statement that checks the daily cap, so parallel sends cannot exceed it. */
@@ -363,9 +392,11 @@ export const createMailboxRoutes = (hooks: MailboxHooks = {}) =>
       return context.json(await presentMailbox(context, { ...mailbox, forwardEnabled }));
     })
 
-    .put("/preferences", validate("json", preferencesSchema), async (context) => {
-      const { email } = context.get("dashboard");
-      return context.json(await savePreferences(context.get("db"), email, context.req.valid("json")));
+    // The way in to the mailbox: a page Cloudflare Access guards, so opening it signs the owner in
+    // (and renews an ended session), then sends them back to where they were in the dashboard.
+    .get("/open", validate("query", openQuerySchema), (context) => {
+      context.header("Cache-Control", "no-store");
+      return context.redirect(safeDashboardPath(context.req.valid("query").returnTo));
     })
 
     .post("/aliases", validate("json", aliasSchema), async (context) => {
@@ -673,6 +704,13 @@ export const createMailboxRoutes = (hooks: MailboxHooks = {}) =>
       const original = await readOriginal(context, message);
       // Streamed straight from R2: downloading even a 25 MB message costs almost no CPU.
       return new Response(original.body, { headers: downloadHeaders(`${message.id}.eml`) });
+    })
+
+    .get("/messages/:messageId/source", validate("param", messageIdParam), async (context) => {
+      const mailbox = await personalMailbox(context);
+      const message = await findMailboxMessage(context, mailbox, context.req.valid("param").messageId);
+      // Untrusted text as JSON: the dashboard shows it as plain text, never as HTML.
+      return context.json(await readSource(context, message), 200, { "Cache-Control": "private, no-store" });
     })
 
     .get("/messages/:messageId/attachments/:attachmentId", validate("param", attachmentParam), async (context) => {

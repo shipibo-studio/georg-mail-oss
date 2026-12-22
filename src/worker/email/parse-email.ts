@@ -1,5 +1,6 @@
 import PostalMime from "postal-mime";
 import { MAX_CODE_SCAN_CHARS } from "../config";
+import { isAutoSubmitted } from "./auto-submitted";
 import { extractCode, joinSubjectAndBody } from "./extract-code";
 import { extractLinks } from "./extract-links";
 import { htmlToText } from "./html-to-text";
@@ -25,6 +26,8 @@ export interface ParsedEmail {
   htmlBody: string | null;
   /** Topmost Authentication-Results header, the only one the receiving server can vouch for. */
   authenticationResults: string | null;
+  /** Sent by a program, or its sender wants no automatic reply (auto-submitted.ts). */
+  autoSubmitted: boolean;
   codes: string[];
   links: { url: string; isVerification: boolean }[];
   attachments: ParsedAttachment[];
@@ -58,6 +61,7 @@ export async function parseEmail(raw: ArrayBuffer): Promise<ParsedEmail> {
     textBody,
     htmlBody,
     authenticationResults: email.headers.find((header) => header.key === "authentication-results")?.value ?? null,
+    autoSubmitted: isAutoSubmitted(email.headers),
     codes: code ? [code] : [],
     links: extractLinks(htmlBody, textBody),
     attachments: email.attachments.map((attachment) => ({

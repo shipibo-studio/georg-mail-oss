@@ -35,6 +35,8 @@ export interface DashboardRequest {
   headers?: Record<string, string>;
   /** Adds the Origin and marker headers that the dashboard sends with every write. */
   sameOrigin?: boolean;
+  /** "manual" to read a redirect instead of following it, as a browser test would. */
+  redirect?: "follow" | "manual";
 }
 
 export async function dashboardFetch(member: string, path: string, request: DashboardRequest = {}): Promise<Response> {
@@ -52,6 +54,7 @@ export async function dashboardFetch(member: string, path: string, request: Dash
       method,
       headers,
       body: request.body === undefined ? undefined : JSON.stringify(request.body),
+      redirect: request.redirect,
     }),
   );
 }

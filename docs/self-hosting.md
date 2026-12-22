@@ -90,7 +90,7 @@ Variables live in `wrangler.jsonc` (`vars`). Edit them in your copy of the repos
 | `MAIL_DOMAIN` | `example.com` | The domain whose mail the Worker receives |
 | `PUBLIC_BASE_URL` | `https://mail.example.com` | Where the app lives. Writes from any other origin are refused |
 | `PERSONAL_MAILBOX_ADDRESSES` | `hello@example.com` | The address the mailbox can take. Mail to any other address is refused |
-| `MAIL_PROVIDER` | `resend` | How mail is sent: `resend`, `mailtrap`, or `cloudflare` (Cloudflare Email Sending, which needs Workers Paid) |
+| `MAIL_PROVIDER` | `resend` | How mail is sent: `resend`, `mailtrap`, `ses` (Amazon SES: the secrets `AWS_SES_ACCESS_KEY_ID` and `AWS_SES_SECRET_ACCESS_KEY` of an IAM user that may only send from your domain, and `AWS_SES_REGION`), or `cloudflare` (Cloudflare Email Sending, which needs Workers Paid) |
 
 Secrets are set once, never written in the repository:
 
@@ -158,6 +158,16 @@ Open `https://mail.example.com/dashboard`. Access asks you to sign in; then the 
 **Create the mailbox**, and it is yours: the first-run page closes for good, for everyone. Send yourself a message from another account to check that mail arrives.
 
 ![The mailbox, with a verification email open](images/install/09-mailbox.png)
+
+## Install it as an app
+
+Georg mail can be installed from the browser, with its own icon and window. Open it, sign in, and then:
+
+- **Android, and Chrome or Edge on a computer:** **Settings → Appearance → Install as an app**, or the install button in the address bar.
+- **iPhone and iPad:** in Safari, **Share → Add to Home Screen**.
+- **Safari on a Mac:** **File → Add to Dock**.
+
+The installed app keeps only its own files (code, styles and fonts) in the browser, so it opens fast, and without a connection it opens and says you are offline. It never keeps your mail, and it does not send push notifications. Access still asks you to sign in when its session ends. On an iPhone the app has its own session, so sign in once inside it.
 
 ## More addresses for the same mailbox
 

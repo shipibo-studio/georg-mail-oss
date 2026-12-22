@@ -6,6 +6,7 @@ import { secureHeaders } from "hono/secure-headers";
 import { DASHBOARD_BASE_PATH, dashboardAssets } from "./dashboard/dashboard-assets";
 import { requireDashboardSession } from "./dashboard/dashboard-session";
 import { createMailboxRoutes } from "./dashboard/mailbox-routes";
+import { preferencesRoutes } from "./dashboard/preferences";
 import { setupRoutes } from "./dashboard/setup-routes";
 import { updateRoutes } from "./dashboard/update-routes";
 import { createDatabase } from "./db/client";
@@ -17,6 +18,7 @@ import type { MailEnv } from "./http/mail-env";
 const dashboardApi = new Hono<MailEnv>()
   .use(requireDashboardSession)
   .route("/mailbox", createMailboxRoutes())
+  .route("/preferences", preferencesRoutes)
   // Only here: the hosted product is deployed by its operator, not updated from its dashboard.
   .route("/updates", updateRoutes);
 

@@ -10,6 +10,7 @@ import type {
   MailBox,
   Mailbox,
   MessagePage,
+  MessageSource,
   SavedDraft,
   SenderVerdict,
   SendRequest,
@@ -23,6 +24,13 @@ import type {
 } from "./types";
 
 const MAILBOX_API = "/dashboard/api/mailbox";
+const PREFERENCES_API = "/dashboard/api/preferences";
+
+/**
+ * The owner's way in to the mailbox: Cloudflare Access guards it, signs the browser in (again, when
+ * a session ended) and sends it back to this page of the dashboard.
+ */
+export const mailboxSignInUrl = (returnTo: string) => `${MAILBOX_API}/open?${new URLSearchParams({ returnTo })}`;
 /** The REST API's resources, reached by the signed-in owner (see owner-identity.ts). */
 export const V1_API = "/dashboard/api/v1";
 /** Only the self-hosted mail client answers it; the hosted product has no first run. */
@@ -125,7 +133,8 @@ export const api = {
   mailbox: () => request<Mailbox>(""),
   updateSettings: (settings: Pick<Mailbox, "forwardEnabled">) =>
     request<Mailbox>("", { method: "PATCH", body: settings }),
-  savePreferences: (changes: Preferences) => request<Preferences>("/preferences", { method: "PUT", body: changes }),
+  savePreferences: (changes: Preferences) => apiRequest<Preferences>(PREFERENCES_API, { method: "PUT", body: changes }),
+  preferences: () => apiRequest<{ preferences: Preferences | null }>(PREFERENCES_API),
   addAlias: (address: string) => request<{ address: string }>("/aliases", { method: "POST", body: { address } }),
   removeAlias: (address: string) => request<void>(`/aliases/${encodeURIComponent(address)}`, { method: "DELETE" }),
   messages: (folder: Folder, cursor: string | null) => {
@@ -141,6 +150,7 @@ export const api = {
       body: { q, limit: 40, timezoneOffset: new Date().getTimezoneOffset(), ...(cursor ? { cursor } : {}) },
     }),
   message: (id: string) => request<FullMessage>(`/messages/${encodeURIComponent(id)}`),
+  messageSource: (id: string) => request<MessageSource>(`/messages/${encodeURIComponent(id)}/source`),
   send: (message: SendRequest, idempotencyKey: string) =>
     request<SendResult>("/messages", { method: "POST", body: message, headers: { "Idempotency-Key": idempotencyKey } }),
   /** With `sender`, also blocks or allows the sender's future mail (null forgets them). */

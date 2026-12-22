@@ -27,7 +27,7 @@ interface MobileNavProps {
   onUpdate(): void;
 }
 
-function Tab({
+export function Tab({
   active,
   label,
   icon,
@@ -60,7 +60,7 @@ function Tab({
 }
 
 /** The rest of the sidebar, as a bottom sheet that closes with a swipe down. */
-function MoreSheet({
+export function MoreSheet({
   open,
   onClose,
   items,

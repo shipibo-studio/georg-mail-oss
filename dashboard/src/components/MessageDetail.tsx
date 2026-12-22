@@ -19,16 +19,18 @@ import {
 import { AnimatePresence, LayoutGroup, motion } from "motion/react";
 import { type ReactNode, useState } from "react";
 import { downloads } from "../api/client";
-import type { Attachment, FullMessage, MessageLink } from "../api/types";
+import type { Attachment, FullMessage, MessageLink, SenderAuthentication } from "../api/types";
 import { useI18n } from "../i18n/I18nProvider";
 import { formatBytes, formatFullDate } from "../lib/format";
 import { isSwipeBack, useIsPhone } from "../lib/media";
+import { AUTH_LABELS, AUTH_MARKS, authenticationChecks } from "../lib/sender-authentication";
 import { Avatar, CopyButton, HoldButton, OwnerAvatar } from "./controls";
 import { EmailFrame } from "./EmailFrame";
 import { useToast } from "./Toasts";
 import { Tip } from "./Tooltip";
 
-type Tab = "preview" | "text";
+type Tab = "preview" | "text" | "source";
+const TAB_LABELS = { preview: "detail.tabPreview", text: "detail.tabText", source: "detail.tabSource" } as const;
 const MAX_LINKS = 8;
 
 /** Emails repeat the same link (logo, button, footer); each destination is shown once. */
@@ -158,9 +160,27 @@ function LinkChip({ link, index }: { link: MessageLink; index: number }) {
   );
 }
 
-function Tabs({ tab, onTab, hasHtml }: { tab: Tab; onTab(tab: Tab): void; hasHtml: boolean }) {
+/** SPF, DKIM and DMARC as Cloudflare checked them, one mark each; nothing when there are no results. */
+function AuthenticationChecks({ authentication }: { authentication: SenderAuthentication | null | undefined }) {
   const { t } = useI18n();
-  const tabs: Tab[] = hasHtml ? ["preview", "text"] : ["text"];
+  const checks = authenticationChecks(authentication);
+  if (!checks) return null;
+  return (
+    <ul className="auth-checks" aria-label={t("detail.authentication")}>
+      {checks.map((check) => (
+        <li key={check.method} className="auth-check" data-tone={check.tone} data-result={check.result}>
+          <span aria-hidden="true">
+            {AUTH_LABELS[check.method]} {AUTH_MARKS[check.tone]}
+          </span>
+          <span className="sr-only">{t(`detail.auth.${check.tone}`, { method: AUTH_LABELS[check.method] })}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Tabs({ tab, onTab, tabs }: { tab: Tab; onTab(tab: Tab): void; tabs: Tab[] }) {
+  const { t } = useI18n();
   return (
     <LayoutGroup id="detail-tabs">
       <div className="tabs" role="tablist">
@@ -173,7 +193,7 @@ function Tabs({ tab, onTab, hasHtml }: { tab: Tab; onTab(tab: Tab): void; hasHtm
             className={`tab ${tab === item ? "active" : ""}`}
             onClick={() => onTab(item)}
           >
-            {t(item === "preview" ? "detail.tabPreview" : "detail.tabText")}
+            {t(TAB_LABELS[item])}
             {tab === item && (
               <motion.span layoutId="tab-indicator" className="tab-indicator" transition={SPRING.selection} />
             )}
@@ -206,6 +226,8 @@ interface MessageDetailProps {
   files?: MessageDownloads;
   /** Extra controls under an attachment, for example reading a PDF as text in a test inbox. */
   attachmentExtra?(messageId: string, attachment: Attachment): ReactNode;
+  /** The Original tab's content: the personal mailbox shows the source; test inboxes have no such tab. */
+  sourcePanel?(message: FullMessage): ReactNode;
 }
 
 export function MessageDetail({
@@ -219,6 +241,7 @@ export function MessageDetail({
   backLabel,
   files = downloads,
   attachmentExtra,
+  sourcePanel,
 }: MessageDetailProps) {
   const { t, plural, locale, clock } = useI18n();
   const [tab, setTab] = useState<Tab>("preview");
@@ -238,7 +261,13 @@ export function MessageDetail({
     );
 
   const hasHtml = Boolean(message.html);
-  const activeTab: Tab = hasHtml ? tab : "text";
+  const hasSource = Boolean(sourcePanel) && message.originalAvailable;
+  // Mail too large to parse has no body to show, but its original still has every header.
+  const tabs: Tab[] = [
+    ...(message.bodyParsed ? (hasHtml ? (["preview", "text"] as const) : (["text"] as const)) : []),
+    ...(hasSource ? (["source"] as const) : []),
+  ];
+  const activeTab: Tab = tabs.includes(tab) ? tab : (tabs[0] ?? "text");
   const sent = message.direction === "sent";
   const senderName = sent ? t("detail.sentBy") : message.from.name || message.from.address || "?";
   const risky = message.risk.level !== "low";
@@ -348,6 +377,7 @@ export function MessageDetail({
                 {t("detail.to")}{" "}
                 <span className="mono">{sent ? (message.recipients ?? []).join(", ") : message.to}</span>
               </div>
+              {!sent && <AuthenticationChecks authentication={message.from.authentication} />}
             </div>
             <time dateTime={message.receivedAt}>{formatFullDate(message.receivedAt, locale, clock)}</time>
           </div>
@@ -448,9 +478,9 @@ export function MessageDetail({
             </div>
           )}
 
-          {message.bodyParsed && (
+          {tabs.length > 0 && (
             <>
-              <Tabs tab={activeTab} onTab={setTab} hasHtml={hasHtml} />
+              <Tabs tab={activeTab} onTab={setTab} tabs={tabs} />
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div
                   key={activeTab}
@@ -460,15 +490,21 @@ export function MessageDetail({
                   exit={{ opacity: 0, transition: { duration: 0.1 } }}
                   transition={{ duration: 0.24, ease: EASE_OUT }}
                 >
-                  {activeTab === "preview" && message.html ? (
+                  {activeTab === "source" && sourcePanel ? (
+                    sourcePanel(message)
+                  ) : activeTab === "preview" && message.html ? (
                     <EmailFrame html={message.html} messageId={message.id} />
                   ) : message.text ? (
                     <pre className="raw">{message.text}</pre>
                   ) : (
                     <p className="muted">{t("detail.noBody")}</p>
                   )}
-                  {message.bodyTruncated && <p className="muted small notice">{t("detail.truncated")}</p>}
-                  {message.parseFailed && <p className="muted small notice">{t("detail.parseFailed")}</p>}
+                  {activeTab !== "source" && message.bodyTruncated && (
+                    <p className="muted small notice">{t("detail.truncated")}</p>
+                  )}
+                  {activeTab !== "source" && message.parseFailed && (
+                    <p className="muted small notice">{t("detail.parseFailed")}</p>
+                  )}
                 </motion.div>
               </AnimatePresence>
             </>

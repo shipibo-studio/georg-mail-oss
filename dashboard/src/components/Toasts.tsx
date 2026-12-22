@@ -14,7 +14,7 @@ interface ToastAction {
 
 interface Toast {
   id: number;
-  text: string;
+  text: ReactNode;
   kind: ToastKind;
   /** Toasts with the same key replace each other with a bump instead of stacking. */
   key?: string;
@@ -34,7 +34,7 @@ const ERROR_DISMISS_AFTER_MS = 5000;
 const ACTION_DISMISS_AFTER_MS = 6000;
 const ICONS = { success: IconCheck, info: IconInfoCircle, error: IconAlertTriangle } as const;
 
-const ToastContext = createContext<((text: string, options?: ToastOptions) => void) | null>(null);
+const ToastContext = createContext<((text: ReactNode, options?: ToastOptions) => void) | null>(null);
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
@@ -59,7 +59,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
 
   const show = useCallback(
-    (text: string, { kind = "success", key, action }: ToastOptions = {}) => {
+    (text: ReactNode, { kind = "success", key, action }: ToastOptions = {}) => {
       if (kind === "error") play("error");
       setToasts((current) => {
         const existing = key ? current.find((toast) => toast.key === key) : undefined;

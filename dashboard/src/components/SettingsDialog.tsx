@@ -2,7 +2,7 @@
 // (addresses, importing old mail, signing out), so the dialog stays short. The version and updates
 // live at the foot of the sidebar.
 import { EASE_OUT, GESTURE, SPRING } from "@shipibo-studio/georg-ds/georg-motion.mjs";
-import { IconFileImport, IconLogout, IconX } from "@tabler/icons-react";
+import { IconDownload, IconFileImport, IconLogout, IconX } from "@tabler/icons-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import type { Mailbox } from "../api/types";
@@ -11,6 +11,7 @@ import { LOCALE_NAMES, LOCALES, type Locale } from "../i18n/translate";
 import { AVATAR_STYLES, type AvatarStyle, setAvatarStyle, useAvatarStyle } from "../lib/avatar-style";
 import { CLOCKS, type Clock, sampleTime } from "../lib/format";
 import { isSwipeDown, useIsPhone } from "../lib/media";
+import { install, useInstallState } from "../lib/pwa";
 import { play, setSounds, useSounds } from "../lib/sounds";
 import { AliasSettings } from "./AliasSettings";
 import { HoldButton, Switch, TabBar } from "./controls";
@@ -24,17 +25,37 @@ export type SettingsTab = "appearance" | "mailbox";
  * Sign out by press and hold, the app's way to confirm an action with one outcome: a click alone
  * does nothing. It ends the Access session, so the next visit signs in again.
  */
-function SignOut() {
+function SignOut({ onSignOut }: { onSignOut?: () => void }) {
   const { t } = useI18n();
   return (
     <HoldButton
       label={t("settings.holdToSignOut")}
       className="g-button g-button-ghost sign-out"
       // Cloudflare Access ends the session on this path of any protected app.
-      onConfirm={() => window.location.assign(ACCESS_LOGOUT_PATH)}
+      onConfirm={onSignOut ?? (() => window.location.assign(ACCESS_LOGOUT_PATH))}
     >
       <IconLogout size={16} stroke={1.5} /> {t("settings.signOut")}
     </HoldButton>
+  );
+}
+
+/** Installing Georg mail as an app: a button where the browser offers it, how to do it on an iPhone. */
+function InstallSetting() {
+  const { t } = useI18n();
+  const state = useInstallState();
+  if (state === "none") return null;
+  return (
+    <div className="setting compact">
+      <span className="setting-text">
+        {t("install.title")}
+        {state === "share-menu" && <span className="muted small install-how">{t("install.shareMenu")}</span>}
+      </span>
+      {state === "offer" && (
+        <button type="button" className="g-button" onClick={() => void install()}>
+          <IconDownload size={16} stroke={1.5} /> {t("install.action")}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -120,6 +141,7 @@ function AppearanceSettings() {
           }}
         />
       </div>
+      <InstallSetting />
     </section>
   );
 }
@@ -153,16 +175,22 @@ function MailboxSettings({ mailbox, onImport }: { mailbox: Mailbox; onImport(): 
   );
 }
 
+/**
+ * Without a mailbox (a hosted workspace with no personal mail), only Appearance and signing out,
+ * through `onSignOut` instead of Cloudflare Access.
+ */
 export function SettingsDialog({
   mailbox,
   initialTab = "appearance",
   onClose,
   onImport,
+  onSignOut,
 }: {
-  mailbox: Mailbox;
+  mailbox?: Mailbox;
   initialTab?: SettingsTab;
   onClose(): void;
   onImport(): void;
+  onSignOut?: () => void;
 }) {
   const { t } = useI18n();
   const [tab, setTab] = useState<SettingsTab>(initialTab);
@@ -219,15 +247,17 @@ export function SettingsDialog({
           </button>
         </header>
 
-        <TabBar<SettingsTab>
-          id="settings-tabs"
-          value={tab}
-          onChange={setTab}
-          tabs={[
-            { value: "appearance", label: t("settings.appearance") },
-            { value: "mailbox", label: t("settings.mailbox") },
-          ]}
-        />
+        {mailbox && (
+          <TabBar<SettingsTab>
+            id="settings-tabs"
+            value={tab}
+            onChange={setTab}
+            tabs={[
+              { value: "appearance", label: t("settings.appearance") },
+              { value: "mailbox", label: t("settings.mailbox") },
+            ]}
+          />
+        )}
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={tab}
@@ -239,7 +269,18 @@ export function SettingsDialog({
             exit={{ opacity: 0, transition: { duration: 0.1 } }}
             transition={{ duration: 0.24, ease: EASE_OUT }}
           >
-            {tab === "appearance" ? <AppearanceSettings /> : <MailboxSettings mailbox={mailbox} onImport={onImport} />}
+            {tab === "appearance" || !mailbox ? (
+              <>
+                <AppearanceSettings />
+                {!mailbox && (
+                  <div className="signed-in">
+                    <SignOut onSignOut={onSignOut} />
+                  </div>
+                )}
+              </>
+            ) : (
+              <MailboxSettings mailbox={mailbox} onImport={onImport} />
+            )}
           </motion.div>
         </AnimatePresence>
       </motion.div>

@@ -1,15 +1,22 @@
 // The dashboard is protected by Cloudflare Access (Google sign-in). Access puts a signed JWT in
-// the Cf-Access-Jwt-Assertion header; the Worker verifies it itself instead of trusting that the
-// edge rule is configured, then maps the verified email to an account through dashboard_members.
+// the Cf-Access-Jwt-Assertion header on the paths it guards, and the same JWT in its CF_Authorization
+// cookie on every path of the host; the Worker verifies it itself instead of trusting that the edge
+// rule is configured, then maps the verified email to an account through dashboard_members.
 import { eq } from "drizzle-orm";
 import type { Context } from "hono";
+import { getCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
 import { createRemoteJWKSet, type JWTVerifyGetKey, jwtVerify } from "jose";
 import { accounts, dashboardMembers, plans } from "../db/schema";
 import { ApiError } from "../errors";
 import type { MailEnv } from "../http/mail-env";
 
-const ACCESS_JWT_HEADER = "Cf-Access-Jwt-Assertion";
+export const ACCESS_JWT_HEADER = "Cf-Access-Jwt-Assertion";
+/**
+ * Where Access keeps the same token in the browser. Read where the edge adds no header: the hosted
+ * product guards only the personal mailbox with Access, and the owner's workspace calls still carry it.
+ */
+export const ACCESS_COOKIE = "CF_Authorization";
 // Access signs with RS256; pinning it refuses tokens that try another algorithm with the same keys.
 const ACCESS_ALGORITHMS = ["RS256"];
 /** State-changing dashboard requests must carry it: a cross-site form or link cannot add headers. */
@@ -69,11 +76,16 @@ export function assertSameOriginWrite(
   }
 }
 
+/** The Access token of this request: the edge's header, else the browser's Access cookie. */
+export function accessToken(context: Context): string | undefined {
+  return context.req.header(ACCESS_JWT_HEADER) ?? getCookie(context, ACCESS_COOKIE);
+}
+
 /**
  * The email Cloudflare Access verified for this request, after checking that Access is configured
  * and that a write comes from the dashboard. It says who is signed in, not that they are a member.
  */
-export async function accessIdentity(context: Context<MailEnv>): Promise<string> {
+export async function accessIdentity<E extends MailEnv>(context: Context<E>): Promise<string> {
   const { ACCESS_TEAM_DOMAIN: configuredTeamDomain, ACCESS_AUD: configuredAudience } = context.env;
   const audience = configuredAudience?.trim();
   if (!configuredTeamDomain?.trim() || !audience) {
@@ -87,7 +99,7 @@ export async function accessIdentity(context: Context<MailEnv>): Promise<string>
     context.req.header(DASHBOARD_REQUEST_HEADER),
     context.env.PUBLIC_BASE_URL,
   );
-  const token = context.req.header(ACCESS_JWT_HEADER);
+  const token = accessToken(context);
   if (!token) {
     throw new ApiError("unauthorized", "Sign in to open the dashboard.", {
       hint: "The dashboard is served behind Cloudflare Access.",
@@ -96,22 +108,32 @@ export async function accessIdentity(context: Context<MailEnv>): Promise<string>
   return verifiedEmail(token, accessIssuer(configuredTeamDomain), audience);
 }
 
-export const requireDashboardSession = createMiddleware<MailEnv>(async (context, next) => {
-  const email = await accessIdentity(context);
+/** Says who is signed in, by the email it verified, or throws `unauthorized`. */
+export type DashboardIdentity = (context: Context<MailEnv>) => Promise<string>;
 
-  const [member] = await context
-    .get("db")
-    .select({ account: accounts, plan: plans })
-    .from(dashboardMembers)
-    .innerJoin(accounts, eq(accounts.id, dashboardMembers.accountId))
-    .innerJoin(plans, eq(plans.id, accounts.planId))
-    .where(eq(dashboardMembers.email, email))
-    .limit(1);
-  if (!member) {
-    throw new ApiError("forbidden", "This account has no access to the dashboard.", {
-      hint: "Ask the owner to add your email to the dashboard members.",
-    });
-  }
-  context.set("dashboard", { email, account: member.account, plan: member.plan });
-  await next();
-});
+/**
+ * The dashboard API's session: a verified email that belongs to a member of an account. Editions
+ * choose how the email is verified; the open-source mail client only knows Cloudflare Access.
+ */
+export const createDashboardSession = (identify: DashboardIdentity) =>
+  createMiddleware<MailEnv>(async (context, next) => {
+    const email = await identify(context);
+
+    const [member] = await context
+      .get("db")
+      .select({ account: accounts, plan: plans })
+      .from(dashboardMembers)
+      .innerJoin(accounts, eq(accounts.id, dashboardMembers.accountId))
+      .innerJoin(plans, eq(plans.id, accounts.planId))
+      .where(eq(dashboardMembers.email, email))
+      .limit(1);
+    if (!member) {
+      throw new ApiError("forbidden", "This account has no access to the dashboard.", {
+        hint: "Ask the owner to add your email to the dashboard members.",
+      });
+    }
+    context.set("dashboard", { email, account: member.account, plan: member.plan });
+    await next();
+  });
+
+export const requireDashboardSession = createDashboardSession(accessIdentity);

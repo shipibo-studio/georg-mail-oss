@@ -5,6 +5,10 @@ import { index, integer, primaryKey, sqliteTable, text, uniqueIndex } from "driz
 
 export const OUTBOUND_KINDS = ["internal", "reply", "personal"] as const;
 export type OutboundKind = (typeof OUTBOUND_KINDS)[number];
+// Mail that can hand over an account (email/sensitive-mail.ts): a password reset, or a security
+// notice such as a new sign-in or a changed password.
+export const SENSITIVE_KINDS = ["password_reset", "account_security"] as const;
+export type SensitiveKind = (typeof SENSITIVE_KINDS)[number];
 
 export const AUDIT_ACTIONS = [
   "message_read",
@@ -34,6 +38,12 @@ export const AUDIT_ACTIONS = [
   "trusted_domain_proved",
   "reply_draft_proposed",
   "reply_draft_discarded",
+  "plan_changed",
+  "account_created",
+  "user_signed_in",
+  "problem_reported",
+  "notify_question_answered",
+  "support_message_sent",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -170,6 +180,9 @@ export const apiKeys = sqliteTable(
     contentAccess: text("content_access", { enum: ["codes", "safe", "full"] })
       .notNull()
       .default("full"),
+    // Whether the key may read password resets and security notices (messages.sensitivity). Off
+    // by default: only a test suite that checks its own reset flow needs it, never a general agent.
+    sensitiveAccess: integer("sensitive_access", { mode: "boolean" }).notNull().default(false),
     // Keys handed to agents expire; null only for keys created with direct database access.
     expiresAt: integer("expires_at"),
     // When set, the key can only access this inbox.
@@ -267,6 +280,12 @@ export const messages = sqliteTable(
     risk: text("risk", { mode: "json" }).$type<MessageRisk>(),
     // Sender authentication reported by Cloudflare (DKIM, SPF, DMARC); null when absent.
     authentication: text("authentication", { mode: "json" }).$type<SenderAuthentication>(),
+    // Sent by a program or list, or its sender asked for no automatic reply (RFC 3834): agents never
+    // reply to it. False for messages stored before it existed.
+    autoSubmitted: integer("auto_submitted", { mode: "boolean" }).notNull().default(false),
+    // A password reset or security notice: its codes, links and text are withheld from agents unless
+    // their key has sensitiveAccess. Null for everything else and for messages stored before it.
+    sensitivity: text("sensitivity", { enum: SENSITIVE_KINDS }),
     // JSON arrays produced by the extractors.
     codes: text("codes", { mode: "json" }).$type<string[]>().notNull(),
     // True when the code or the verification link came from the Workers AI fallback, not the rules:
@@ -334,7 +353,7 @@ export const auditEvents = sqliteTable(
   ],
 );
 
-export const EVENT_TYPES = ["message.received"] as const;
+export const EVENT_TYPES = ["message.received", "reply.undelivered"] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
 // What happened in an account, for clients that poll (GET /v1/events) and for webhooks that push.
@@ -455,6 +474,12 @@ export type NotifyChannelKind = (typeof NOTIFY_CHANNELS)[number];
 export const NOTIFY_STATUSES = ["done", "failed", "info"] as const;
 export type NotifyStatus = (typeof NOTIFY_STATUSES)[number];
 
+/** What an agent can ask the owner through a hook: a yes or no, one of a few options, or words. */
+export const NOTIFY_QUESTION_TYPES = ["approve", "choose", "ask"] as const;
+export type NotifyQuestionType = (typeof NOTIFY_QUESTION_TYPES)[number];
+/** The owner's answer, in the shape of its question. */
+export type NotifyAnswer = { approved: boolean } | { choice: string } | { text: string };
+
 export interface NotifyChannelResult {
   channel: NotifyChannelKind;
   state: "pending" | "sent" | "failed";
@@ -531,8 +556,10 @@ export const notifyDeliveries = sqliteTable(
     accountId: text("account_id")
       .notNull()
       .references(() => accounts.id, { onDelete: "cascade" }),
-    // "deadline": sent by the cron because the agent did not report in time.
-    kind: text("kind", { enum: ["agent", "deadline"] }).notNull(),
+    // "deadline": sent by the cron because the agent did not report in time. "question": an agent
+    // asks the owner something (notify_questions) and waits for the answer.
+    kind: text("kind", { enum: ["agent", "deadline", "question"] }).notNull(),
+    questionId: text("question_id"),
     idempotencyKey: text("idempotency_key"),
     status: text("status", { enum: NOTIFY_STATUSES }).notNull(),
     // Written by the agent: cleaned, bounded and delivered as untrusted text.
@@ -551,6 +578,42 @@ export const notifyDeliveries = sqliteTable(
     index("notify_deliveries_created_idx").on(table.createdAt),
   ],
 );
+
+// Questions an agent asks the owner through a notify hook (docs/notify-hooks.md, "Questions"). The
+// question reaches the owner's channels with a signed link to answer it; the agent waits for the
+// answer at its own link. No API key can answer: the agent may hold one.
+export const notifyQuestions = sqliteTable(
+  "notify_questions",
+  {
+    id: text("id").primaryKey(),
+    hookId: text("hook_id")
+      .notNull()
+      .references(() => notifyHooks.id, { onDelete: "cascade" }),
+    accountId: text("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    type: text("type", { enum: NOTIFY_QUESTION_TYPES }).notNull(),
+    // Written by the agent: cleaned, bounded and shown as untrusted text.
+    question: text("question").notNull(),
+    detail: text("detail"),
+    options: text("options", { mode: "json" }).$type<string[]>(),
+    risk: text("risk", { mode: "json" }).$type<MessageRisk>().notNull(),
+    idempotencyKey: text("idempotency_key"),
+    // Set once, by the owner through the signed link; null while it waits.
+    answer: text("answer", { mode: "json" }).$type<NotifyAnswer>(),
+    answeredAt: integer("answered_at"),
+    // After this, it can no longer be answered: treat it as not approved.
+    expiresAt: integer("expires_at").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("notify_questions_idempotency_unique").on(table.hookId, table.idempotencyKey),
+    index("notify_questions_hook_idx").on(table.hookId, table.createdAt),
+    index("notify_questions_created_idx").on(table.createdAt),
+  ],
+);
+
+export type NotifyQuestion = typeof notifyQuestions.$inferSelect;
 
 // The owner's Spam / Not spam choices for a personal mailbox: mail from a blocked address goes to
 // Spam, and mail from an allowed one skips the automatic checks (except a forged From).
@@ -664,6 +727,14 @@ export const replyDrafts = sqliteTable(
 
 export type ReplyDraft = typeof replyDrafts.$inferSelect;
 
+// What happened to an email handed to the provider, from lowest to highest: each report can only
+// move it up, so a late or repeated one never takes it back (sending/delivery-status.ts).
+export const DELIVERY_STATUSES = ["sent", "delayed", "delivered", "bounced", "rejected", "complained"] as const;
+export type DeliveryStatus = (typeof DELIVERY_STATUSES)[number];
+// Why a bounce: a closed set, never text the recipient's server wrote.
+export const DELIVERY_DETAILS = ["permanent", "transient", "undetermined", "suppressed", "mailbox_full"] as const;
+export type DeliveryDetail = (typeof DELIVERY_DETAILS)[number];
+
 export const outboundMessages = sqliteTable(
   "outbound_messages",
   {
@@ -688,9 +759,17 @@ export const outboundMessages = sqliteTable(
     // Set once the message was delivered or handed to the provider. Until then a retry with the
     // same Idempotency-Key is told to wait (idempotency_key_in_flight) instead of getting an answer.
     completedAt: integer("completed_at"),
+    // The provider's id for what it accepted, to match its delivery reports (Amazon SES sends them
+    // through the configuration set). Null for internal mail, which never leaves Georg mail.
+    providerMessageId: text("provider_message_id"),
+    // "sent" until the provider reports otherwise; a provider that sends no reports leaves it there.
+    deliveryStatus: text("delivery_status", { enum: DELIVERY_STATUSES }).notNull().default("sent"),
+    deliveryDetail: text("delivery_detail", { enum: DELIVERY_DETAILS }),
+    deliveryUpdatedAt: integer("delivery_updated_at"),
   },
   (table) => [
     uniqueIndex("outbound_messages_inbox_key_unique").on(table.inboxId, table.idempotencyKey),
+    index("outbound_messages_provider_id_idx").on(table.providerMessageId),
     index("outbound_messages_kind_created_idx").on(table.kind, table.createdAt),
     index("outbound_messages_account_created_idx").on(table.accountId, table.createdAt),
   ],
@@ -776,5 +855,226 @@ export const accountAiSettings = sqliteTable("account_ai_settings", {
   lastFailureCode: text("last_failure_code", { enum: AI_FAILURE_CODES }),
   lastFailureAt: integer("last_failure_at"),
   lastSuccessAt: integer("last_success_at"),
+  // Workers AI runs this account made in workersAiMonth ("2026-11", UTC), against the monthly cap. The
+  // owner's own provider (BYOK) is never counted: the owner pays for it.
+  workersAiMonth: text("workers_ai_month"),
+  workersAiRuns: integer("workers_ai_runs").notNull().default(0),
   updatedAt: integer("updated_at").notNull(),
 });
+
+// The account's subscription to the Paid plan with the payment provider (Creem). The provider is the
+// source of truth: every webhook reads the subscription back from its API before this row changes.
+// Only provider ids are kept, never card, address or tax details.
+export const SUBSCRIPTION_STATUSES = [
+  "active",
+  "trialing",
+  "past_due",
+  "scheduled_cancel",
+  "paused",
+  "unpaid",
+  "canceled",
+] as const;
+export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUSES)[number];
+
+export const subscriptions = sqliteTable(
+  "subscriptions",
+  {
+    // The provider's subscription id ("sub_…").
+    id: text("id").primaryKey(),
+    accountId: text("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    customerId: text("customer_id").notNull(),
+    productId: text("product_id").notNull(),
+    status: text("status", { enum: SUBSCRIPTION_STATUSES }).notNull(),
+    currentPeriodEnd: integer("current_period_end"),
+    canceledAt: integer("canceled_at"),
+    // The provider's own updated_at: a slower webhook carrying an older read never overwrites a newer one.
+    providerUpdatedAt: integer("provider_updated_at").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [index("subscriptions_account_idx").on(table.accountId)],
+);
+
+export type Subscription = typeof subscriptions.$inferSelect;
+
+// People who sign in to the hosted dashboard themselves, instead of through Cloudflare Access
+// (docs/onboarding.md). A user reaches an account through dashboard_members, by email.
+export const SIGN_IN_PROVIDERS = ["google"] as const;
+export type SignInProvider = (typeof SIGN_IN_PROVIDERS)[number];
+
+export const users = sqliteTable("users", {
+  id: text("id").primaryKey(),
+  // Lowercase, as the provider verified it.
+  email: text("email").notNull().unique(),
+  name: text("name"),
+  // The version of the terms the person accepted when signing up, and when.
+  termsVersion: text("terms_version"),
+  termsAcceptedAt: integer("terms_accepted_at"),
+  createdAt: integer("created_at").notNull(),
+  lastSignInAt: integer("last_sign_in_at"),
+});
+
+// A provider's account (Google's `sub`) belongs to one user.
+export const userIdentities = sqliteTable(
+  "user_identities",
+  {
+    provider: text("provider", { enum: SIGN_IN_PROVIDERS }).notNull(),
+    subject: text("subject").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    email: text("email").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.provider, table.subject] }),
+    index("user_identities_user_idx").on(table.userId),
+  ],
+);
+
+// Only the SHA-256 of a session token is stored, so a database leak opens no session.
+export const userSessions = sqliteTable(
+  "user_sessions",
+  {
+    tokenHash: text("token_hash").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    createdAt: integer("created_at").notNull(),
+    lastSeenAt: integer("last_seen_at").notNull(),
+    expiresAt: integer("expires_at").notNull(),
+  },
+  (table) => [index("user_sessions_user_idx").on(table.userId), index("user_sessions_expires_idx").on(table.expiresAt)],
+);
+
+// A sign-in in progress: what the callback needs to finish it, under the hash of the value the
+// browser holds in a cookie and the provider echoes as `state`. Used once, gone in minutes.
+export const signInAttempts = sqliteTable(
+  "sign_in_attempts",
+  {
+    stateHash: text("state_hash").primaryKey(),
+    provider: text("provider", { enum: SIGN_IN_PROVIDERS }).notNull(),
+    codeVerifier: text("code_verifier").notNull(),
+    nonce: text("nonce").notNull(),
+    // Set when the person accepted the terms before continuing, so a new account may be created.
+    termsVersion: text("terms_version"),
+    // A dashboard path to return to after signing in.
+    returnTo: text("return_to"),
+    expiresAt: integer("expires_at").notNull(),
+  },
+  (table) => [index("sign_in_attempts_expires_idx").on(table.expiresAt)],
+);
+
+// While SIGNUP_MODE is "invite", only these emails can create an account.
+export const signupInvites = sqliteTable("signup_invites", {
+  email: text("email").primaryKey(),
+  createdAt: integer("created_at").notNull(),
+});
+
+export type User = typeof users.$inferSelect;
+
+// What a new account was given to start with (docs/onboarding.md): its starter project and the
+// welcome inbox and email, which the dashboard's checklist follows. The inbox expires like any
+// other, and a new one can replace it.
+export const accountOnboarding = sqliteTable("account_onboarding", {
+  accountId: text("account_id")
+    .primaryKey()
+    .references(() => accounts.id, { onDelete: "cascade" }),
+  projectId: text("project_id").references(() => projects.id, { onDelete: "set null" }),
+  inboxId: text("inbox_id").references(() => inboxes.id, { onDelete: "set null" }),
+  messageId: text("message_id").references(() => messages.id, { onDelete: "set null" }),
+  createdAt: integer("created_at").notNull(),
+});
+
+// An agent asking to connect (docs/onboarding.md, door B), the OAuth device authorization flow: the
+// agent holds the device code, the person approves the short user code in the dashboard, and the
+// agent's next poll receives a new agent key. Codes are short-lived; only hashes of secrets are kept.
+export const DEVICE_CONNECTION_STATUSES = ["pending", "approved", "denied", "issued"] as const;
+export type DeviceConnectionStatus = (typeof DEVICE_CONNECTION_STATUSES)[number];
+
+export const deviceConnections = sqliteTable(
+  "device_connections",
+  {
+    id: text("id").primaryKey(),
+    deviceCodeHash: text("device_code_hash").notNull().unique(),
+    // What the person types or compares, without the dash ("KQ7M4PXR").
+    userCode: text("user_code").notNull().unique(),
+    // The name the agent gave, cleaned: shown to the person, never used for anything else.
+    clientName: text("client_name").notNull(),
+    status: text("status", { enum: DEVICE_CONNECTION_STATUSES }).notNull(),
+    // Set by the approval: where the key will live.
+    accountId: text("account_id").references(() => accounts.id, { onDelete: "cascade" }),
+    projectId: text("project_id").references(() => projects.id, { onDelete: "cascade" }),
+    apiKeyId: text("api_key_id"),
+    createdAt: integer("created_at").notNull(),
+    expiresAt: integer("expires_at").notNull(),
+    lastPolledAt: integer("last_polled_at"),
+    decidedAt: integer("decided_at"),
+  },
+  (table) => [index("device_connections_expires_idx").on(table.expiresAt)],
+);
+
+export type DeviceConnection = typeof deviceConnections.$inferSelect;
+
+// What an agent reports: an error that looks wrong or keeps happening, a confusing guide, hint or
+// tool, a task it could not finish (a missing feature, a limit, its model refusing), or an idea.
+export const REPORT_KINDS = ["error", "confusing", "blocked", "idea"] as const;
+export type ReportKind = (typeof REPORT_KINDS)[number];
+
+// Problems agents report to the Georg mail team (feedback/feedback-routes.ts): what kind, the error
+// code and tool, and a summary cleaned of addresses, codes and link tokens. Delivered to the team's
+// mailbox inside Georg mail; this row is the record of what was sent and when.
+/** What a person asks support about, from their account. */
+export const SUPPORT_TOPICS = ["question", "problem", "billing", "other"] as const;
+export type SupportTopic = (typeof SUPPORT_TOPICS)[number];
+
+/**
+ * Messages a person writes to the Georg mail team from their account. Kept even when the team's
+ * mailbox refuses the delivery, so none is lost; they go with the account when it is deleted.
+ */
+export const supportMessages = sqliteTable(
+  "support_messages",
+  {
+    id: text("id").primaryKey(),
+    accountId: text("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    // Where the team answers: the address the person signed in with.
+    email: text("email").notNull(),
+    topic: text("topic", { enum: SUPPORT_TOPICS }).notNull(),
+    message: text("message").notNull(),
+    createdAt: integer("created_at").notNull(),
+    // When it reached the team's mailbox; null if the mailbox refused it (the row still counts).
+    deliveredAt: integer("delivered_at"),
+  },
+  (table) => [index("support_messages_account_created").on(table.accountId, table.createdAt)],
+);
+
+export const feedbackReports = sqliteTable(
+  "feedback_reports",
+  {
+    id: text("id").primaryKey(),
+    accountId: text("account_id")
+      .notNull()
+      .references(() => accounts.id, { onDelete: "cascade" }),
+    // The key that reported it; kept as an id only, like the audit trail.
+    apiKeyId: text("api_key_id").notNull(),
+    kind: text("kind", { enum: REPORT_KINDS }).notNull(),
+    summary: text("summary").notNull(),
+    errorCode: text("error_code"),
+    tool: text("tool"),
+    agent: text("agent"),
+    // True when a person approved it: in the MCP client's dialog, or as the agent stated over the API.
+    personConfirmed: integer("person_confirmed", { mode: "boolean" }).notNull(),
+    createdAt: integer("created_at").notNull(),
+    // When it reached the team's mailbox; null if the mailbox refused it (the row still counts).
+    deliveredAt: integer("delivered_at"),
+  },
+  (table) => [
+    index("feedback_reports_account_created_idx").on(table.accountId, table.createdAt),
+    index("feedback_reports_created_idx").on(table.createdAt),
+  ],
+);
+
+export type FeedbackReport = typeof feedbackReports.$inferSelect;

@@ -10,10 +10,19 @@ import { DASHBOARD_CONTENT_SECURITY_POLICY } from "./content-security-policy";
 export { DASHBOARD_CONTENT_SECURITY_POLICY };
 
 export const DASHBOARD_BASE_PATH = "/dashboard";
+// A page of the dashboard app: its own path, letters, digits and a few separators, never "//".
+const DASHBOARD_PAGE = /^\/dashboard(\/[A-Za-z0-9_\-/]*)?$/;
+
+/** Where to send the browser back to: a page of the dashboard, never another site or path. */
+export function safeDashboardPath(value: string | undefined): string {
+  return value && DASHBOARD_PAGE.test(value) && !value.includes("//") ? value : `${DASHBOARD_BASE_PATH}/`;
+}
 const INDEX_PATH = `${DASHBOARD_BASE_PATH}/index.html`;
 // Vite puts content-hashed files here, so they never change once published.
 const HASHED_ASSETS_PREFIX = `${DASHBOARD_BASE_PATH}/assets/`;
 const IMMUTABLE_CACHE = "public, max-age=31536000, immutable";
+// The shell, and the installed app's service worker (sw.js) and manifest, keep their names across
+// versions: asked for again every time, so an update is never hidden behind a cached copy.
 const REVALIDATE_CACHE = "no-cache";
 const API_PREFIX = `${DASHBOARD_BASE_PATH}/api/`;
 

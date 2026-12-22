@@ -1,6 +1,6 @@
 {
   "name": "georg-mail-oss",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
   "description": "A self-hosted mail client for your own domain, on Cloudflare Workers Free",
   "license": "MIT",
@@ -15,12 +15,13 @@
   },
   "packageManager": "pnpm@11.4.0",
   "scripts": {
-    "dev": "wrangler dev",
+    "dev": "wrangler dev --local-upstream localhost:8787",
     "deploy": "pnpm dashboard:build && wrangler d1 migrations apply DB --remote && wrangler deploy",
     "typegen": "wrangler types --strict-vars=false --env-interface Env src/worker/worker-configuration.d.ts",
     "typecheck": "tsc --noEmit && tsc -p dashboard --noEmit",
-    "lint": "biome check . && node scripts/check-invisible-characters.mjs",
+    "lint": "biome check . && node scripts/check-invisible-characters.mjs && node scripts/check-coverage-pragmas.mjs",
     "lint:unicode": "node scripts/check-invisible-characters.mjs",
+    "lint:coverage": "node scripts/check-coverage-pragmas.mjs",
     "format": "biome format --write .",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -100,7 +101,7 @@
         "description": "The mailbox's address, for example hello@example.com. Mail to any other address is refused."
       },
       "MAIL_PROVIDER": {
-        "description": "How mail is sent: resend (free plan available), mailtrap, or cloudflare (needs Workers Paid)."
+        "description": "How mail is sent: resend (free plan available), mailtrap, ses (Amazon SES), or cloudflare (needs Workers Paid)."
       },
       "ACCESS_TEAM_DOMAIN": {
         "description": "Your Cloudflare Access team domain, for example https://your-team.cloudflareaccess.com."

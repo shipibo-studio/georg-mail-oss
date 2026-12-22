@@ -61,7 +61,12 @@ function trusted(kind: "domain" | "address", value: string): TrustedSender {
 }
 
 const link = (url: string) => ({ url, isVerification: false });
-const full = { access: "full" as const, include: new Set<"html" | "rawText">(), trustedSenders: [] };
+const full = {
+  access: "full" as const,
+  include: new Set<"html" | "rawText">(),
+  trustedSenders: [],
+  sensitiveAccess: false,
+};
 
 describe("a message at each content access level", () => {
   test("full access shows sender-written text without invisible characters, and the HTML only when asked", () => {
@@ -188,18 +193,20 @@ describe("attachments", () => {
 
 describe("message summaries", () => {
   test("preview the safe text on one line, or the subject when there is no text", () => {
-    expect(presentMessageSummary(message(), "safe", [])).toMatchObject({
+    expect(presentMessageSummary(message(), "safe", [], false)).toMatchObject({
       subject: "Your code",
       preview: "Your code is 123456. Thanks",
     });
-    expect(presentMessageSummary(message({ safeText: null }), "safe", [])).toMatchObject({ preview: "Your code" });
-    expect(presentMessageSummary(message({ safeText: null, subject: null }), "safe", [])).toMatchObject({
+    expect(presentMessageSummary(message({ safeText: null }), "safe", [], false)).toMatchObject({
+      preview: "Your code",
+    });
+    expect(presentMessageSummary(message({ safeText: null, subject: null }), "safe", [], false)).toMatchObject({
       preview: null,
     });
   });
 
   test("codes access gets neither subject nor preview", () => {
-    const summary = presentMessageSummary(message({ readAt: Date.UTC(2026, 0, 3) }), "codes", []);
+    const summary = presentMessageSummary(message({ readAt: Date.UTC(2026, 0, 3) }), "codes", [], false);
     expect(summary).not.toHaveProperty("subject");
     expect(summary).not.toHaveProperty("preview");
     expect(summary.readAt).toBe("2026-01-03T00:00:00.000Z");
@@ -235,4 +242,69 @@ describe("private hosts", () => {
       expect(isPrivateHost(host)).toBe(false);
     },
   );
+});
+
+describe("password resets and security notices", () => {
+  const reset = () =>
+    message({
+      sensitivity: "password_reset",
+      links: [{ url: "https://acme.test/reset?token=secret", isVerification: true }],
+    });
+  const withAttachment = [attachment("application/pdf")];
+
+  test("are withheld from readers without sensitive access, whatever their content access", () => {
+    for (const access of ["codes", "safe", "full"] as const) {
+      const shown = presentMessage(reset(), withAttachment, {
+        ...full,
+        access,
+        include: new Set(["html", "rawText"]),
+      });
+      expect(shown).toMatchObject({
+        contentView: "codes",
+        sensitive: "password_reset",
+        withheld: true,
+        codes: [],
+        links: [],
+      });
+      expect(shown).toHaveProperty("withheldReason");
+      for (const field of ["subject", "text", "html", "rawText", "messageIdHeader"]) {
+        expect(shown).not.toHaveProperty(field);
+      }
+      expect(shown.from).not.toHaveProperty("address");
+      expect(shown.attachments[0]).not.toHaveProperty("filename");
+    }
+  });
+
+  test("are shown in full to a reader with sensitive access", () => {
+    const shown = presentMessage(reset(), [], { ...full, sensitiveAccess: true });
+    expect(shown).toMatchObject({
+      contentView: "full",
+      sensitive: "password_reset",
+      withheld: false,
+      codes: ["123456"],
+      subject: "Your code",
+    });
+    expect(shown).not.toHaveProperty("withheldReason");
+    expect(shown.links).toHaveLength(1);
+  });
+
+  test("summaries withhold the code, subject and preview the same way", () => {
+    const withheld = presentMessageSummary(reset(), "safe", [], false);
+    expect(withheld).toMatchObject({ contentView: "codes", sensitive: "password_reset", withheld: true, codes: [] });
+    expect(withheld).not.toHaveProperty("subject");
+    expect(withheld).not.toHaveProperty("preview");
+    expect(presentMessageSummary(reset(), "safe", [], true)).toMatchObject({
+      contentView: "safe",
+      withheld: false,
+      codes: ["123456"],
+      subject: "Your code",
+    });
+  });
+
+  test("ordinary mail says it is not sensitive", () => {
+    expect(presentMessage(message({ sensitivity: null }), [], full)).toMatchObject({
+      sensitive: null,
+      withheld: false,
+    });
+  });
 });

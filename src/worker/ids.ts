@@ -5,6 +5,7 @@ const ID_RANDOM_LENGTH = 20;
 
 export type IdPrefix =
   | "acc"
+  | "sup"
   | "key"
   | "prj"
   | "inb"
@@ -20,7 +21,11 @@ export type IdPrefix =
   | "nhk"
   | "ndl"
   | "drf"
-  | "rdr";
+  | "rdr"
+  | "usr"
+  | "dvc"
+  | "fbk"
+  | "nqs";
 
 /** Cryptographically random string over the alphabet, using rejection sampling to avoid modulo bias. */
 function randomFrom(alphabet: string, length: number): string {

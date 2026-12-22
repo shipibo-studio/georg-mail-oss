@@ -5,10 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
     <meta name="referrer" content="no-referrer" />
+    <!-- The installed app's frame: the system's theme here, then the one chosen in Settings (lib/pwa.ts). -->
+    <meta name="theme-color" content="#fafaf9" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b0b0c" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-title" content="Georg mail" />
     <title>Georg mail</title>
     <link rel="icon" href="/brand/mail-favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/brand/mail-favicon-32.png" sizes="32x32" type="image/png" />
     <link rel="apple-touch-icon" href="/brand/mail-apple-touch-icon.png" />
+    <!-- With credentials: behind Cloudflare Access the manifest needs the session's cookie too. -->
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
     <!-- Blocking on purpose: resolves theme and accent before the first paint (georg-ds). -->
     <script src="/georg-theme.js"></script>
   </head>

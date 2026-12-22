@@ -89,8 +89,8 @@ export const SHARED_MAILBOX_DOMAINS = new Set([
 ]);
 
 /**
- * Recipients a personal mailbox can send to per day. With the 100 verification emails a day, it
- * stays under Mailtrap's free quota of 150 emails a day.
+ * Recipients a personal mailbox can send to per day. Sized for the free plans the open-source client
+ * sends with (Resend's 100 a day), and plenty for one person.
  */
 export const PERSONAL_SENDS_PER_DAY = 40;
 /** Trash and Spam keep personal mail this long after it was moved there, then delete it. */
@@ -115,6 +115,8 @@ export const PERSONAL_DUPLICATE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 export const MAX_LOGGED_ERROR_CHARS = 300;
 /** Original messages a personal mailbox keeps in R2 (R2's free tier is 10 GB). */
 export const PERSONAL_RAW_QUOTA_BYTES = 2 * 1024 * 1024 * 1024;
+/** The start of an original shown as its source in the dashboard: every header and the body's beginning. */
+export const MESSAGE_SOURCE_MAX_BYTES = 256 * 1024;
 /** Headers read from mail too large to parse: enough for long Received chains, a bounded cost. */
 export const MAX_HEADER_BLOCK_BYTES = 64 * 1024;
 /** Personal mailboxes never expire: 9999-12-31. */
@@ -129,13 +131,16 @@ export const OUTBOUND_RETENTION_DAYS = 7;
 export const MAX_TRUSTED_SENDERS_PER_PROJECT = 20;
 /** Verification emails an account can trigger per day: they go to arbitrary addresses. */
 export const MAX_VERIFICATION_EMAILS_PER_DAY = 10;
-/** For the whole service, below Mailtrap's free quota of 150 emails a day. */
-export const MAX_VERIFICATION_EMAILS_PER_DAY_GLOBAL = 100;
 /**
- * Agent replies to trusted senders for the whole service: what is left of the provider's 150 a day
- * after the personal mailbox (40) and verification emails (100).
+ * For the whole service, a safety net far below Amazon SES's 50,000 a day (granted 2026-11-08): a
+ * flood of verification requests stops here before it can hurt the domain's reputation.
  */
-export const MAX_TRUSTED_REPLIES_PER_DAY_GLOBAL = 10;
+export const MAX_VERIFICATION_EMAILS_PER_DAY_GLOBAL = 1_000;
+/**
+ * Agent replies to trusted senders for the whole service, the same kind of safety net. Each account
+ * is still held to its plan's daily sends.
+ */
+export const MAX_TRUSTED_REPLIES_PER_DAY_GLOBAL = 1_000;
 /** Longest reply text an agent can send to a trusted sender. */
 export const MAX_REPLY_TEXT_CHARS = 16_000;
 /** Per recipient address across all accounts, so nobody can be flooded with verification emails. */
@@ -150,6 +155,27 @@ export const MAX_PENDING_REPLY_DRAFTS_PER_INBOX = 20;
 export const REPLY_DRAFT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 /** Proposed replies, decided or not, are deleted after this long. */
 export const REPLY_DRAFT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+
+/**
+ * Workers AI extractions per account a month (UTC). Each costs about US$0.00009, so the cap holds an
+ * account's AI under US$0.30 a month (docs/plan.md, "Unit economics"). The owner's own provider is
+ * not capped: the owner pays for it.
+ */
+export const MAX_WORKERS_AI_RUNS_PER_MONTH = 3_000;
+
+/** Longest summary an agent can write in a report to the Georg mail team. */
+export const MAX_REPORT_SUMMARY_CHARS = 2_000;
+/** Reports per account per day: enough to tell us about every distinct problem, not to flood us. */
+export const MAX_REPORTS_PER_ACCOUNT_PER_DAY = 10;
+/** Reports for the whole service per day, so the team's mailbox stays readable. */
+export const MAX_REPORTS_PER_DAY_GLOBAL = 200;
+
+/** Longest message a person can write to support from their account. */
+export const MAX_SUPPORT_MESSAGE_CHARS = 4_000;
+/** Messages to support per account per day: enough for a real conversation, not for a flood. */
+export const MAX_SUPPORT_MESSAGES_PER_ACCOUNT_PER_DAY = 5;
+/** Messages to support for the whole service per day, so the team's mailbox stays readable. */
+export const MAX_SUPPORT_MESSAGES_PER_DAY_GLOBAL = 200;
 
 /** Where Georg mail looks up a domain's proof: Cloudflare's DNS-over-HTTPS resolver (JSON API). */
 export const DNS_OVER_HTTPS_URL = "https://cloudflare-dns.com/dns-query";

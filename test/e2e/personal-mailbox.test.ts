@@ -8,6 +8,7 @@ import { generateKeyPair } from "jose";
 import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   MAX_REQUEST_BODY_BYTES,
+  MESSAGE_SOURCE_MAX_BYTES,
   PERSONAL_ATTACHMENTS_MAX_BYTES,
   PERSONAL_BIN_RETENTION_DAYS,
   PERSONAL_DRAFTS_MAX,
@@ -637,6 +638,43 @@ describe("downloads from the personal mailbox", () => {
     expect(await response.text()).toContain("Subject: Original");
   });
 
+  test("the source shows the original's headers and body as text, never cached", async () => {
+    const owner = await setupOwner();
+    const messageId = await deliverStored(owner, { subject: "Source of truth", text: "Hello from the source" });
+    const response = await dashboard(owner, `/messages/${messageId}/source`);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toContain("application/json");
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    const body = await json<{ source: string; sizeBytes: number; truncated: boolean }>(response);
+    expect(body.source).toContain("Subject: Source of truth");
+    expect(body.source).toContain("Hello from the source");
+    expect(body.truncated).toBe(false);
+    expect(body.sizeBytes).toBe(new TextEncoder().encode(body.source).byteLength);
+  });
+
+  test("the source of a message too large to parse is its start, marked as cut", async () => {
+    const owner = await setupOwner();
+    const messageId = await deliverStored(owner, { subject: "Huge", text: LARGE_TEXT });
+    const body = await json<{ source: string; sizeBytes: number; truncated: boolean }>(
+      await dashboard(owner, `/messages/${messageId}/source`),
+    );
+    expect(body.truncated).toBe(true);
+    expect(body.sizeBytes).toBeGreaterThan(MESSAGE_SOURCE_MAX_BYTES);
+    expect(new TextEncoder().encode(body.source).byteLength).toBeLessThanOrEqual(MESSAGE_SOURCE_MAX_BYTES);
+    expect(body.source).toContain("Subject: Huge");
+  });
+
+  test("a sent copy, an unknown id or another account's message has no source", async () => {
+    const owner = await setupOwner();
+    const stranger = await setupOwner();
+    const messageId = await deliverStored(owner, { subject: "Mine" });
+    expect((await dashboard(stranger, `/messages/${messageId}/source`)).status).toBe(404);
+    expect((await dashboard(owner, "/messages/msg_unknown000000000000/source")).status).toBe(404);
+    await send(owner, { to: ["a@example.com"], subject: "x", text: "y" });
+    const sent = await json<{ messages: { id: string }[] }>(await dashboard(owner, "/messages?folder=sent"));
+    expect((await dashboard(owner, `/messages/${sent.messages[0]?.id}/source`)).status).toBe(404);
+  });
+
   test("an attachment downloads with its own bytes and a safe name", async () => {
     const owner = await setupOwner();
     const messageId = await deliverStored(owner, { attachment: PDF });
@@ -826,6 +864,47 @@ describe("personal mailbox folders", () => {
     expect(await rawBytes(owner.inboxId)).toBeLessThan(quotaBefore);
     const [inbox] = await db.select().from(inboxes).where(eq(inboxes.id, owner.inboxId));
     expect(inbox?.messageCount).toBe(2);
+  });
+});
+
+describe("personal mailbox sender checks", () => {
+  type Detail = { from: { authentication: unknown } };
+  const detail = async (owner: Owner, messageId: string) =>
+    json<Detail>(await dashboard(owner, `/messages/${messageId}`));
+
+  test("a received message carries the SPF, DKIM and DMARC results Cloudflare recorded", async () => {
+    const owner = await setupOwner();
+    const messageId = await deliverStored(owner, {
+      headers: [
+        "Authentication-Results: mx.cloudflare.net; dkim=pass header.d=acme.test; spf=pass smtp.mailfrom=bounce.acme.test; dmarc=pass header.from=acme.test",
+      ],
+    });
+    expect((await detail(owner, messageId)).from.authentication).toEqual({
+      dkim: [{ result: "pass", domain: "acme.test" }],
+      spf: { result: "pass", domain: "bounce.acme.test" },
+      dmarc: { result: "pass", headerFrom: "acme.test" },
+    });
+  });
+
+  test("results written by any other server are not shown", async () => {
+    const owner = await setupOwner();
+    const messageId = await deliverStored(owner, {
+      headers: [
+        "Authentication-Results: mx.attacker.test; dkim=pass header.d=acme.test; dmarc=pass header.from=acme.test",
+      ],
+    });
+    expect((await detail(owner, messageId)).from.authentication).toBeNull();
+  });
+
+  test("another account cannot read them", async () => {
+    const owner = await setupOwner();
+    const stranger = await setupOwner();
+    const messageId = await deliverStored(owner, {
+      headers: [
+        "Authentication-Results: mx.cloudflare.net; dkim=pass header.d=acme.test; dmarc=pass header.from=acme.test",
+      ],
+    });
+    expect((await dashboard(stranger, `/messages/${messageId}`)).status).toBe(404);
   });
 });
 

@@ -6,7 +6,7 @@ import { IconAlertTriangle, IconWifiOff } from "@tabler/icons-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ApiError, SessionExpiredError } from "../api/client";
+import { ApiError, mailboxSignInUrl, SessionExpiredError } from "../api/client";
 import { keys, useFolder, useMailbox, useUpdateStatus } from "../api/queries";
 import type { FullMessage, MessageSummary, SavedDraft } from "../api/types";
 import { WORKSPACE_DESTINATIONS, WorkspaceSection } from "../editions/workspace";
@@ -33,7 +33,7 @@ import { UpdateDialog } from "./UpdateDialog";
 
 const FRESH_HIGHLIGHT_MS = 2200;
 
-function useRoute(): [Route, (route: Route, replace?: boolean) => void] {
+export function useRoute(): [Route, (route: Route, replace?: boolean) => void] {
   const [route, setRoute] = useState(() => parseRoute(location.pathname, location.hash));
   useEffect(() => {
     const onPop = () => setRoute(parseRoute(location.pathname, location.hash));
@@ -120,12 +120,12 @@ export function App() {
   const inbox = useFolder("inbox");
   const inboxMessages = useMemo(() => inbox.data?.pages.flatMap((page) => page.messages), [inbox.data]);
 
-  // Access ended the session: reloading sends the browser through the sign-in page.
+  // Access ended the session: its sign-in page signs the owner in again and brings them back here.
   const sessionExpired = [mailbox.error, inbox.error].some((error) => error instanceof SessionExpiredError);
   useEffect(() => {
     if (!sessionExpired) return;
     toast(t("error.session"), { kind: "info" });
-    const timer = setTimeout(() => location.reload(), 1200);
+    const timer = setTimeout(() => location.assign(mailboxSignInUrl(location.pathname)), 1200);
     return () => clearTimeout(timer);
   }, [sessionExpired, t, toast]);
 

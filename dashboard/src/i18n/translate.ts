@@ -13,7 +13,10 @@ type Values = Record<string, string | number>;
 
 /** A translated string with its {placeholders} filled in. Unknown placeholders are left as they are. */
 export function translate(locale: Locale, key: MessageKey, values: Values = {}): string {
-  return TRANSLATIONS[locale][key].replace(/\{(\w+)\}/g, (placeholder, name: string) =>
+  // A key the language lacks falls back to English, then to the key itself: a missing text is a
+  // blemish, never a crash that leaves the screen black.
+  const text: string = TRANSLATIONS[locale][key] ?? en[key] ?? key;
+  return text.replace(/\{(\w+)\}/g, (placeholder, name: string) =>
     name in values ? String(values[name]) : placeholder,
   );
 }

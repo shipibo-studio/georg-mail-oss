@@ -12,7 +12,9 @@ export const keys = {
   search: (query: string) => ["messages", "search", query] as const,
   drafts: ["drafts"] as const,
   message: (id: string) => ["message", id] as const,
+  messageSource: (id: string) => ["message-source", id] as const,
   updates: ["updates"] as const,
+  preferences: ["preferences"] as const,
 };
 
 /** The Worker asks GitHub at most every few hours; the dashboard asks the Worker once an hour. */
@@ -29,8 +31,19 @@ export function useUpdateStatus() {
   });
 }
 
-export function useMailbox() {
-  return useQuery({ queryKey: keys.mailbox, queryFn: api.mailbox });
+/** The person's display preferences on their own, for a dashboard that shows no mailbox. */
+export function usePreferences(enabled: boolean) {
+  return useQuery({
+    queryKey: keys.preferences,
+    queryFn: api.preferences,
+    enabled,
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
+/** The owner's personal mailbox; `enabled` is false for a customer, who has none and must not ask for it. */
+export function useMailbox(enabled = true) {
+  return useQuery({ queryKey: keys.mailbox, queryFn: api.mailbox, enabled });
 }
 
 export function useFolder(folder: Folder) {
@@ -75,6 +88,16 @@ function updateFolderMessages(
   client.setQueryData<FolderData>(keys.folder(folder), (data) =>
     data ? { ...data, pages: data.pages.map((page) => ({ ...page, messages: update(page.messages) })) } : data,
   );
+}
+
+/** A message's original as text, fetched only when its tab opens, and kept: an original never changes. */
+export function useMessageSource(id: string, enabled: boolean) {
+  return useQuery({
+    queryKey: keys.messageSource(id),
+    enabled,
+    staleTime: Number.POSITIVE_INFINITY,
+    queryFn: () => api.messageSource(id),
+  });
 }
 
 export function useMessage(id: string | null) {

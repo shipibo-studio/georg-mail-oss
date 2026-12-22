@@ -11,6 +11,7 @@ import { analyzeContent } from "../email/analyze-content";
 import { parseEmail } from "../email/parse-email";
 import { emptyParsedEmail, keepOriginalReadHeaders, type RawMessage, readMessage } from "../email/receive-email";
 import { isVerifiedSender, parseAuthenticationResults } from "../email/sender-authentication";
+import { classifySensitive } from "../email/sensitive-mail";
 import { ApiError } from "../errors";
 import { createId } from "../ids";
 import { searchColumns } from "../messages/text-folding";
@@ -140,6 +141,12 @@ export async function importMessage(
         htmlBody: content.html,
         safeText: content.safeText,
         authentication,
+        autoSubmitted: parsed.autoSubmitted,
+        sensitivity: classifySensitive({
+          subject: parsed.subject,
+          text: content.safeText ?? content.text,
+          links: content.links,
+        }),
         risk: content.risk,
         bodyTruncated: content.truncated,
         codes: [],

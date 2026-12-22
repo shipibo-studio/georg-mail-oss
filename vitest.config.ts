@@ -24,6 +24,20 @@ export default defineConfig(async () => {
                   ACCESS_TEAM_DOMAIN: "https://georg-test.cloudflareaccess.com",
                   ACCESS_AUD: "test-access-audience",
                   WEBHOOK_SIGNING_KEY: "test-webhook-signing-key",
+                  // Delivery reports from Amazon SES, through SNS: the secret in the path and the one topic.
+                  SES_EVENTS_TOKEN: "test-ses-events-token",
+                  SES_EVENTS_TOPIC_ARN: "arn:aws:sns:us-east-1:123456789012:georg-mail-ses-events",
+                  // Billing goes to a faked Creem test API; tests never reach Creem.
+                  CREEM_API_KEY: "creem_test_fake-key-for-tests",
+                  CREEM_WEBHOOK_SECRET: "test-creem-webhook-secret",
+                  CREEM_PRODUCT_ID: "prod_georgmailpaid",
+                  CREEM_YEARLY_PRODUCT_ID: "prod_georgmailpaidyearly",
+                  // The production URL, whatever .env sets for local development, so tests run the same in CI.
+                  PUBLIC_BASE_URL: "https://mail.dasgeorg.cc",
+                  // Sign-in goes to a faked Google (test/google-sign-in.ts); tests opt into other modes.
+                  GOOGLE_CLIENT_ID: "test-client.apps.googleusercontent.com",
+                  GOOGLE_CLIENT_SECRET: "test-google-client-secret",
+                  SIGNUP_MODE: "open",
                 },
               },
             }),

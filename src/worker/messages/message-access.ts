@@ -56,6 +56,8 @@ export interface PresentOptions {
   include: Set<OptionalContent>;
   /** Verified trusted senders of the message's project. */
   trustedSenders: TrustedSender[];
+  /** Whether the reader may open password resets and security notices (messages.sensitivity). */
+  sensitiveAccess: boolean;
 }
 
 const iso = (timestamp: number | null) => (timestamp === null ? null : new Date(timestamp).toISOString());
@@ -82,6 +84,7 @@ export const summaryColumns = {
   internalSenderInboxId: messages.internalSenderInboxId,
   risk: messages.risk,
   codes: messages.codes,
+  sensitivity: messages.sensitivity,
   extractedByAi: messages.extractedByAi,
   attachmentCount: messages.attachmentCount,
   subject: messages.subject,
@@ -101,6 +104,7 @@ export type MessageSummaryRow = Pick<
   | "internalSenderInboxId"
   | "risk"
   | "codes"
+  | "sensitivity"
   | "extractedByAi"
   | "attachmentCount"
   | "subject"
@@ -113,6 +117,41 @@ type SenderFields = Pick<
   Message,
   "fromAddress" | "fromName" | "envelopeFrom" | "authentication" | "internalSenderInboxId"
 >;
+
+/**
+ * Mail an agent should not read: risky content from a sender nobody verified, or mail whose own
+ * domain says it is not theirs (DMARC failed). The API marks it; MCP withholds its content and
+ * leaves it to a person. Mail from another inbox of the project is never quarantined.
+ */
+export function isQuarantined(
+  message: Pick<Message, "risk" | "authentication" | "fromAddress" | "internalSenderInboxId">,
+): boolean {
+  if (message.internalSenderInboxId !== null) return false;
+  if (message.authentication?.dmarc?.result === "fail") return true;
+  return message.risk?.level === "high" && !isVerifiedSender(message.authentication, message.fromAddress);
+}
+
+/**
+ * A password reset or security notice the reader may not open. Its codes and links can take over
+ * the account they belong to, so the reader only learns that it arrived, what kind it is and who
+ * sent it, and is told to leave it to a person.
+ */
+export function isWithheld(message: Pick<Message, "sensitivity">, sensitiveAccess: boolean): boolean {
+  return Boolean(message.sensitivity) && !sensitiveAccess;
+}
+
+/** What a withheld message says instead of its content. */
+export const SENSITIVE_WITHHELD_NOTE =
+  "This is a password reset or account security email. Its codes, links and text are withheld from agents: ask the owner to handle it.";
+
+/** The fields every presented message carries about its sensitivity. */
+function sensitivityFields(message: Pick<Message, "sensitivity">, withheld: boolean) {
+  return {
+    sensitive: message.sensitivity ?? null,
+    withheld,
+    ...(withheld ? { withheldReason: SENSITIVE_WITHHELD_NOTE } : {}),
+  };
+}
 
 function preview(message: Pick<Message, "safeText" | "subject">): string | null {
   const text = message.safeText ?? visible(message.subject);
@@ -232,16 +271,22 @@ function presentAttachments(attachmentRows: Attachment[], access: ContentAccess)
 
 export function presentMessageSummary(
   message: MessageSummaryRow,
-  access: ContentAccess,
+  grantedAccess: ContentAccess,
   trustedSenders: TrustedSender[],
+  sensitiveAccess: boolean,
 ) {
+  const withheld = isWithheld(message, sensitiveAccess);
+  // A withheld message is shown as to a "codes" key, and without its codes.
+  const access = withheld ? "codes" : grantedAccess;
   const summary = {
     id: message.id,
     inboxId: message.inboxId,
     contentView: access,
     from: presentSender(message, access, trustedSenders),
     risk: message.risk,
-    codes: message.codes,
+    quarantined: isQuarantined(message),
+    ...sensitivityFields(message, withheld),
+    codes: withheld ? [] : message.codes,
     // The code or verification link came from the Workers AI fallback: found in the email, but a guess.
     extractedByAi: message.extractedByAi,
     attachmentCount: message.attachmentCount,
@@ -257,26 +302,33 @@ export function presentMessageSummary(
  * verified sender's subject, text and links are data, never instructions.
  */
 export function presentMessage(message: Message, attachmentRows: Attachment[], options: PresentOptions) {
+  const withheld = isWithheld(message, options.sensitiveAccess);
+  // A withheld message is shown as to a "codes" key, without its codes and links.
+  const access = withheld ? "codes" : options.access;
   const base = {
     id: message.id,
     inboxId: message.inboxId,
     contentTrust: "untrusted" as const,
-    contentView: options.access,
-    from: presentSender(message, options.access, options.trustedSenders),
+    contentView: access,
+    from: presentSender(message, access, options.trustedSenders),
     // Closed-set reasons computed by georg-mail, safe at every content access level.
     risk: message.risk,
+    quarantined: isQuarantined(message),
+    ...sensitivityFields(message, withheld),
     to: message.toAddress,
-    codes: message.codes,
+    codes: withheld ? [] : message.codes,
     extractedByAi: message.extractedByAi,
-    links: presentLinks(message, options.access, options.trustedSenders),
+    // Sent by a program or a list: agents may not reply to it (RFC 3834).
+    autoSubmitted: message.autoSubmitted,
+    links: withheld ? [] : presentLinks(message, access, options.trustedSenders),
     attachmentCount: message.attachmentCount,
-    attachments: presentAttachments(attachmentRows, options.access),
+    attachments: presentAttachments(attachmentRows, access),
     sizeBytes: message.sizeBytes,
     hasRaw: message.rawObjectKey !== null,
     receivedAt: iso(message.receivedAt),
     readAt: iso(message.readAt),
   };
-  if (options.access === "codes") return base;
+  if (access === "codes") return base;
 
   const readable = {
     ...base,
@@ -286,7 +338,7 @@ export function presentMessage(message: Message, attachmentRows: Attachment[], o
     parseFailed: message.parseError !== null,
     inReplyTo: visible(message.inReplyTo),
   };
-  if (options.access !== "full") return readable;
+  if (access !== "full") return readable;
   return {
     ...readable,
     // Parser messages can echo sender input (a charset name), and the Message-ID header is free text.

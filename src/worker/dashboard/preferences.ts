@@ -2,9 +2,12 @@
 // sender avatars and interface sounds. Kept in D1 so they follow the person to every device; the browser keeps a
 // copy in localStorage for the first paint. Only closed sets of values are accepted.
 import { eq } from "drizzle-orm";
+import { Hono } from "hono";
 import { z } from "zod";
 import type { Database } from "../db/client";
 import { memberPreferences } from "../db/schema";
+import type { MailEnv } from "../http/mail-env";
+import { validate } from "../http/validation";
 
 export const PREFERENCE_OPTIONS = {
   theme: ["system", "light", "dark"],
@@ -48,3 +51,17 @@ export async function savePreferences(db: Database, email: string, changes: Pref
     .onConflictDoUpdate({ target: memberPreferences.email, set: { preferences: merged, updatedAt: now } });
   return merged;
 }
+
+/**
+ * /dashboard/api/preferences: the signed-in person's own, behind the dashboard session. Not under
+ * the mailbox, so a person without one (a customer of the hosted product) reaches them too.
+ */
+export const preferencesRoutes = new Hono<MailEnv>()
+  .get("/", async (context) => {
+    const { email } = context.get("dashboard");
+    return context.json({ preferences: await readPreferences(context.get("db"), email) });
+  })
+  .put("/", validate("json", preferencesSchema), async (context) => {
+    const { email } = context.get("dashboard");
+    return context.json(await savePreferences(context.get("db"), email, context.req.valid("json")));
+  });

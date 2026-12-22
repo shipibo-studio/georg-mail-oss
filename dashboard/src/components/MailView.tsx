@@ -20,6 +20,7 @@ import { play } from "../lib/sounds";
 import { isTyping } from "./keyboard";
 import { MessageDetail } from "./MessageDetail";
 import { MessageList, SEARCH_FIELD_ID } from "./MessageList";
+import { MessageSourcePanel } from "./MessageSource";
 import { useToast } from "./Toasts";
 import { Tip } from "./Tooltip";
 
@@ -253,6 +254,7 @@ export function MailView({ route, mailbox, freshIds, shortcutsEnabled, navigate,
         actions={actions}
         onDelete={route.folder === "trash" && !query ? deleteMessage : undefined}
         onBack={() => open(route.folder, null)}
+        sourcePanel={(shown) => <MessageSourcePanel messageId={shown.id} />}
       />
     </>
   );

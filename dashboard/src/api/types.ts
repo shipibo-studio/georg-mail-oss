@@ -33,6 +33,15 @@ export interface Mailbox {
   unread?: number;
 }
 
+export type AuthenticationResult = "pass" | "fail" | "softfail" | "neutral" | "none" | "temperror" | "permerror";
+
+/** What Cloudflare's Authentication-Results header said about the sender; null when it was absent. */
+export interface SenderAuthentication {
+  dkim: { result: AuthenticationResult; domain: string | null }[];
+  spf: { result: AuthenticationResult; domain: string | null } | null;
+  dmarc: { result: AuthenticationResult; headerFrom: string | null } | null;
+}
+
 export interface Sender {
   address: string | null;
   name: string | null;
@@ -40,6 +49,7 @@ export interface Sender {
   verified: boolean;
   internal: boolean;
   trusted: boolean;
+  authentication?: SenderAuthentication | null;
 }
 
 export interface MessageSummary {
@@ -98,6 +108,14 @@ export interface FullMessage extends MessageSummary {
   bodyParsed: boolean;
   originalAvailable: boolean;
   attachmentsDownloadable: boolean;
+}
+
+/** The start of a message's original, to read its headers. Untrusted text, shown only as text. */
+export interface MessageSource {
+  source: string;
+  sizeBytes: number;
+  /** True when the original is longer than what was sent: the download has all of it. */
+  truncated: boolean;
 }
 
 export interface MessagePage {

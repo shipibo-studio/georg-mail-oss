@@ -180,6 +180,29 @@ function seedMessages(): MockMessage[] {
 }
 
 let messages = seedMessages();
+
+/** A plausible original for a mock message: real-looking headers, then its HTML or text. */
+function mockSource(message: MockMessage): string {
+  const domain = message.fromAddress.split("@")[1] ?? "example.test";
+  const date = new Date(message.receivedAt).toUTCString();
+  const authentication = message.verified
+    ? `dkim=pass header.d=${domain}; spf=pass smtp.mailfrom=${domain}; dmarc=pass header.from=${domain}`
+    : `dkim=none; spf=softfail smtp.mailfrom=${domain}; dmarc=fail header.from=${domain}`;
+  const headers = [
+    `Received: from mail.${domain} by mx.cloudflare.net with ESMTPS; ${date}`,
+    `Authentication-Results: mx.cloudflare.net; ${authentication}`,
+    `From: ${message.fromName ? `"${message.fromName}" <${message.fromAddress}>` : message.fromAddress}`,
+    `To: ${message.to ?? ADDRESS}`,
+    `Subject: ${message.subject}`,
+    `Date: ${date}`,
+    `Message-ID: <${message.id}@${domain}>`,
+    // The hostile example hides a right-to-left override in its Reply-To, as spoofers do.
+    ...(message.fromAddress === "attacker@evil.test" ? ["Reply-To: support@bank.example\u202Emoc.live"] : []),
+    "MIME-Version: 1.0",
+    `Content-Type: ${message.html ? "text/html" : "text/plain"}; charset=utf-8`,
+  ];
+  return `${headers.join("\r\n")}\r\n\r\n${message.html ?? message.text}\r\n`;
+}
 interface MockDraft {
   id: string;
   to: string[];
@@ -211,6 +234,39 @@ const aliases: string[] = [];
 let preferences: Record<string, string> | null = null;
 /** False after POST /__mock/fresh: a self-hosted install that nobody owns yet (first-run setup). */
 let claimed = true;
+/**
+ * The hosted product's own sign-in (/auth): nobody by default, so the dashboard is the owner's
+ * through Access as before; /auth/google or POST /__mock/signed-in signs a customer in.
+ */
+const CUSTOMER = { id: "usr_mockcustomer00000000", email: "ada@example.test", name: "Ada Lovelace" };
+let signedInPerson: typeof CUSTOMER | null = null;
+let signupMode: "closed" | "invite" | "open" = "open";
+/** False after POST /__mock/no-access: a visitor with neither Access nor a session (connect pages answer 401). */
+let ownerThroughAccess = true;
+/** True after POST /__mock/mailbox-session-ended: the mailbox answers 401 until its way in is opened. */
+let mailboxSessionEnded = false;
+/** What the customer wrote to support in the mock, for the tests to read. */
+const supportMessages: { topic: string; message: string }[] = [];
+/** An agent's pending request to connect, as POST /v1/connect leaves it (docs/onboarding.md). */
+const CONNECT_CODE = "KQ7M-4PXR";
+let connectStatus: "pending" | "approved" | "denied" = "pending";
+/** The customer's sessions: this browser, and one other a test can end from Account. */
+const freshSessions = () => [
+  {
+    id: "a1b2c3d4e5f60718",
+    current: true,
+    createdAt: new Date(now - 2 * 60 * MINUTE).toISOString(),
+    lastSeenAt: new Date().toISOString(),
+  },
+  {
+    id: "0f1e2d3c4b5a6978",
+    current: false,
+    createdAt: new Date(now - 3 * 24 * 60 * MINUTE).toISOString(),
+    lastSeenAt: new Date(now - 26 * 60 * MINUTE).toISOString(),
+  },
+];
+let customerSessions = freshSessions();
+const TERMS_VERSION = "2026-11-19";
 /** Who Access signed in on the first-run page; /__mock/fresh-same-domain uses the mailbox's domain. */
 let visitor = OWNER;
 
@@ -227,6 +283,7 @@ const RELEASE_FILES = Array.from({ length: 45 }, (_, index) => `src/file-${index
 
 /** Browser tests start every case from the same mailbox. */
 function resetMock() {
+  supportMessages.length = 0;
   messages = seedMessages();
   senderRules.clear();
   uploads.clear();
@@ -234,6 +291,12 @@ function resetMock() {
   Object.assign(settings, DEFAULT_SETTINGS);
   claimed = true;
   visitor = OWNER;
+  signedInPerson = null;
+  signupMode = "open";
+  ownerThroughAccess = true;
+  mailboxSessionEnded = false;
+  connectStatus = "pending";
+  customerSessions = freshSessions();
   aliases.length = 0;
   preferences = null;
   updateScenario = "current";
@@ -269,6 +332,19 @@ function updatePlan() {
   };
 }
 
+/** The sender checks behind mockSource's Authentication-Results header; none for mail the owner sent. */
+function mockAuthentication(message: MockMessage) {
+  if (message.direction === "sent") return null;
+  const domain = message.fromAddress.split("@")[1] ?? "example.test";
+  return message.verified
+    ? {
+        dkim: [{ result: "pass", domain }],
+        spf: { result: "pass", domain },
+        dmarc: { result: "pass", headerFrom: domain },
+      }
+    : { dkim: [], spf: { result: "softfail", domain }, dmarc: { result: "fail", headerFrom: domain } };
+}
+
 function summary(message: MockMessage) {
   return {
     id: message.id,
@@ -281,6 +357,7 @@ function summary(message: MockMessage) {
       verified: message.verified,
       internal: false,
       trusted: false,
+      authentication: mockAuthentication(message),
     },
     risk: message.risk,
     codes: message.codes,
@@ -458,7 +535,34 @@ export function mockApi(): Plugin {
       } else if (request.url === "/arrive") arrive();
       else if (request.url === "/arrive-test") mockV1.arrive();
       else if (request.url === "/fresh") claimed = false;
-      else if (request.url === "/update-available") updateScenario = "available";
+      else if (request.url === "/signed-in") {
+        // A customer is not the owner: Access did not sign them in, so the personal mailbox is not theirs.
+        signedInPerson = CUSTOMER;
+        ownerThroughAccess = false;
+      } else if (request.url === "/signup-invite") signupMode = "invite";
+      else if (request.url === "/no-access") ownerThroughAccess = false;
+      // The owner, signed in through Access, who also signed in with Google from the start page.
+      else if (request.url === "/owner-with-google") {
+        signedInPerson = CUSTOMER;
+        ownerThroughAccess = true;
+      } else if (request.url === "/mailbox-session-ended") mailboxSessionEnded = true;
+      // An action a newer server records, which this dashboard has no text or icon for.
+      else if (request.url === "/audit-unknown") mockV1.audit("an_action_from_the_future");
+      else if (request.url === "/welcome") {
+        signedInPerson = CUSTOMER;
+        ownerThroughAccess = false;
+        mockV1.welcome("start");
+      } else if (request.url === "/welcome-agent-connected") mockV1.welcome("agent-connected");
+      else if (request.url === "/welcome-code-read") mockV1.welcome("code-read");
+      else if (request.url === "/welcome-expired") mockV1.welcome("expired");
+      else if (request.url?.startsWith("/billing-")) {
+        const scenario = request.url.slice("/billing-".length);
+        if (!mockV1.billingScenarios.includes(scenario)) return send(response, 404);
+        // Plans are a customer's: Access did not sign them in.
+        signedInPerson = CUSTOMER;
+        ownerThroughAccess = false;
+        mockV1.billing(scenario as Parameters<typeof mockV1.billing>[0]);
+      } else if (request.url === "/update-available") updateScenario = "available";
       else if (request.url === "/update-blocked") updateScenario = "blocked";
       else if (request.url === "/update-manual") updateScenario = "manual";
       else if (request.url === "/fresh-same-domain") {
@@ -467,6 +571,89 @@ export function mockApi(): Plugin {
       } else return send(response, 404);
       return send(response, 204);
     });
+
+    // The hosted product's sign-in: Google is simulated by signing the customer straight in.
+    server.middlewares.use(
+      "/auth",
+      guarded(async (request, response) => {
+        const url = new URL(request.url ?? "/", "http://localhost");
+        if (request.method === "GET" && url.pathname === "/session") {
+          return send(response, 200, {
+            user: signedInPerson,
+            access: ownerThroughAccess,
+            providers: { google: true },
+            signup: signupMode,
+            termsVersion: TERMS_VERSION,
+            mailDomain: "dasgeorg.cc",
+          });
+        }
+        if (request.method === "GET" && url.pathname === "/google") {
+          const accepted = url.searchParams.get("terms") === TERMS_VERSION;
+          if (!accepted) {
+            response.writeHead(302, { Location: "/dashboard/start?error=terms_required" });
+            return response.end();
+          }
+          // Google signs a customer in; the owner with Access too is /__mock/owner-with-google.
+          signedInPerson = CUSTOMER;
+          ownerThroughAccess = false;
+          const returnTo = url.searchParams.get("returnTo");
+          response.writeHead(302, { Location: returnTo?.startsWith("/dashboard/") ? returnTo : "/dashboard/" });
+          return response.end();
+        }
+        if (request.method === "POST" && (url.pathname === "/sign-out" || url.pathname === "/sign-out-everywhere")) {
+          signedInPerson = null;
+          return send(response, 204);
+        }
+        if (!signedInPerson) return send(response, 401, { error: { code: "unauthorized", message: "Sign in first." } });
+        if (request.method === "GET" && url.pathname === "/sessions") {
+          return send(response, 200, {
+            sessions: customerSessions.map((session) => ({
+              ...session,
+              expiresAt: new Date(Date.now() + 29 * 24 * 60 * MINUTE).toISOString(),
+            })),
+          });
+        }
+        const ending = /^\/sessions\/([0-9a-f]{16})$/.exec(url.pathname);
+        if (request.method === "DELETE" && ending) {
+          const before = customerSessions.length;
+          customerSessions = customerSessions.filter((session) => session.id !== ending[1]);
+          return send(response, customerSessions.length < before ? 204 : 404);
+        }
+        return send(response, 404);
+      }),
+    );
+
+    // A person approving an agent's connection: one pending request, under CONNECT_CODE.
+    server.middlewares.use(
+      "/dashboard/api/connect",
+      guarded(async (request, response) => {
+        if (!signedInPerson && !ownerThroughAccess) {
+          return send(response, 401, { error: { code: "unauthorized", message: "Sign in to open the dashboard." } });
+        }
+        const match = /^\/([^/]+)(?:\/(approve|deny))?$/.exec((request.url ?? "/").split("?")[0] ?? "");
+        const code = decodeURIComponent(match?.[1] ?? "")
+          .toUpperCase()
+          .replace(/[^A-Z0-9]/g, "");
+        if (!match || code !== CONNECT_CODE.replace("-", "") || connectStatus !== "pending") {
+          return send(response, 404, {
+            error: { code: "not_found", message: "This code is not waiting for approval." },
+          });
+        }
+        if (request.method === "GET" && !match[2]) {
+          return send(response, 200, {
+            client: "Claude Code",
+            userCode: CONNECT_CODE,
+            createdAt: new Date().toISOString(),
+            expiresAt: new Date(Date.now() + 9 * MINUTE).toISOString(),
+            defaultProjectId: null,
+          });
+        }
+        if (request.method !== "POST") return send(response, 405);
+        await readBody(request);
+        connectStatus = match[2] === "approve" ? "approved" : "denied";
+        return send(response, 200, { status: connectStatus });
+      }),
+    );
 
     server.middlewares.use(
       "/dashboard/api/updates",
@@ -518,12 +705,58 @@ export function mockApi(): Plugin {
       }),
     );
 
+    // The signed-in person's display preferences, outside the mailbox so a customer has them too.
+    server.middlewares.use(
+      "/dashboard/api/preferences",
+      guarded(async (request, response) => {
+        const method = request.method ?? "GET";
+        if (method === "GET") return send(response, 200, { preferences });
+        if (method === "PUT") {
+          const changes = (await readBody(request)) as Record<string, string>;
+          preferences = { ...preferences, ...changes };
+          return send(response, 200, preferences);
+        }
+        return send(response, 404);
+      }),
+    );
+
+    // Writing to support from Account: a session writes, the mock keeps the last message for the tests.
+    server.middlewares.use(
+      "/dashboard/api/support",
+      guarded(async (request, response) => {
+        if (request.method !== "POST") return send(response, 405);
+        if (!signedInPerson) return send(response, 401, { error: { code: "unauthorized", message: "Sign in first." } });
+        const body = (await readBody(request)) as { topic?: string; message?: string };
+        if (!body.topic || !body.message?.trim()) {
+          return send(response, 400, { error: { code: "validation_failed", message: "The request is invalid." } });
+        }
+        if (body.message.includes("[limit]")) {
+          return send(response, 429, {
+            error: { code: "rate_limited", message: "Too many messages to support today." },
+          });
+        }
+        supportMessages.push({ topic: body.topic, message: body.message });
+        mockV1.audit("support_message_sent", `sup_mock${supportMessages.length}`);
+        return send(response, 201, { id: `sup_mock${supportMessages.length}`, createdAt: new Date().toISOString() });
+      }),
+    );
     server.middlewares.use(
       "/dashboard/api/mailbox",
       guarded(async (request, response) => {
-        if (!claimed) return send(response, 403, { error: { code: "forbidden", message: "Not a member." } });
         const url = new URL(request.url ?? "/", "http://mock");
         const method = request.method ?? "GET";
+        // The owner's way in: Access signs them in (here, at once) and the browser goes back.
+        if (url.pathname === "/open" && method === "GET") {
+          ownerThroughAccess = true;
+          mailboxSessionEnded = false;
+          const returnTo = url.searchParams.get("returnTo");
+          response.writeHead(302, { Location: returnTo?.startsWith("/dashboard/") ? returnTo : "/dashboard/" });
+          return response.end();
+        }
+        if (!ownerThroughAccess || mailboxSessionEnded) {
+          return send(response, 401, { error: { code: "unauthorized", message: "Sign in to open the dashboard." } });
+        }
+        if (!claimed) return send(response, 403, { error: { code: "forbidden", message: "Not a member." } });
         const match = /^\/messages\/(msg_[a-z0-9]+)$/.exec(url.pathname);
         const download = /^\/messages\/(msg_[a-z0-9]+)\/(original|attachments\/[a-z0-9_]+)$/.exec(url.pathname);
         if (download && method === "GET") {
@@ -532,6 +765,16 @@ export function mockApi(): Plugin {
           return response.end("From: mock@example.test\r\nSubject: Mock\r\n\r\nMock original\r\n");
         }
         await new Promise((resolve) => setTimeout(resolve, process.env.GEORG_MOCK_E2E === "1" ? 30 : 250));
+
+        const sourceMatch = /^\/messages\/(msg_[a-z0-9]+)\/source$/.exec(url.pathname);
+        if (sourceMatch && method === "GET") {
+          const found = messages.find((item) => item.id === sourceMatch[1] && item.direction === "received");
+          if (!found)
+            return send(response, 404, { error: { code: "not_found", message: "Original message not found." } });
+          const source = mockSource(found);
+          const sizeBytes = Buffer.byteLength(source);
+          return send(response, 200, { source, sizeBytes, truncated: false });
+        }
 
         if (url.pathname === "/" && method === "GET") return send(response, 200, mailbox());
         if (url.pathname === "/" && method === "PATCH") {
@@ -665,11 +908,6 @@ export function mockApi(): Plugin {
             .filter((message) => matchesSearch(message, body.q, body.timezoneOffset))
             .sort((a, b) => b.receivedAt - a.receivedAt);
           return send(response, 200, { messages: list.map(summary), nextCursor: null });
-        }
-        if (url.pathname === "/preferences" && method === "PUT") {
-          const changes = (await readBody(request)) as Record<string, string>;
-          preferences = { ...preferences, ...changes };
-          return send(response, 200, preferences);
         }
         if (url.pathname === "/aliases" && method === "POST") {
           const { address } = (await readBody(request)) as { address?: string };

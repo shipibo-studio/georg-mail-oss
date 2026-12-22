@@ -33,6 +33,22 @@ describe("dashboard app", () => {
     expect(DASHBOARD_CONTENT_SECURITY_POLICY).toContain("form-action 'none'");
   });
 
+  test("serves what the installed app needs, checked again on every visit", async () => {
+    const manifest = await get("/dashboard/manifest.webmanifest");
+    expect(manifest.status).toBe(200);
+    expect(manifest.headers.get("Content-Type")).toContain("application/manifest+json");
+    expect(await manifest.json()).toMatchObject({ start_url: "/dashboard/", scope: "/dashboard/" });
+
+    const worker = await get("/dashboard/sw.js");
+    expect(worker.status).toBe(200);
+    expect(worker.headers.get("Content-Type")).toContain("javascript");
+    expect(await worker.text()).not.toContain("__GEORG_PRECACHE__");
+    for (const response of [manifest, worker]) expect(response.headers.get("Cache-Control")).toBe("no-cache");
+    // The policy names both, and only from this site.
+    expect(DASHBOARD_CONTENT_SECURITY_POLICY).toContain("manifest-src 'self'");
+    expect(DASHBOARD_CONTENT_SECURITY_POLICY).toContain("worker-src 'self'");
+  });
+
   test("a missing file is a 404 that is not cached forever", async () => {
     const response = await get("/dashboard/assets/missing-abc123.js");
     expect(response.status).toBe(404);

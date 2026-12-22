@@ -98,7 +98,7 @@ interface SidebarProps {
   onUpdate(): void;
 }
 
-function NavGroup({
+export function NavGroup({
   title,
   items,
   route,
@@ -123,6 +123,7 @@ function NavGroup({
               key={item.id}
               type="button"
               className={`folder ${active ? "active" : ""}`}
+              data-nav={item.id}
               aria-current={active ? "page" : undefined}
               onClick={() => navigate(item.route)}
             >

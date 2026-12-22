@@ -1,4 +1,5 @@
-import { copyFileSync, mkdirSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import tailwindcss from "@tailwindcss/vite";
@@ -31,11 +32,50 @@ function georgDesignSystemFiles(): Plugin {
   };
 }
 
+const BASE = "/dashboard/";
+const SERVICE_WORKER = "sw.js";
+/** Files of public/ the shell cannot do without: theme before the first paint, icons, manifest. */
+const SHELL_PUBLIC_FILES = ["georg-theme.js", "brand/mail-favicon.svg", "manifest.webmanifest"];
+/** Fonts for other scripts are kept when first used, not in advance. */
+const EXTRA_FONT = /-(latin-ext|cyrillic|cyrillic-ext|vietnamese|symbols2)-/;
+
+/**
+ * Tells the service worker which files make up the shell of this very build, and names its version
+ * after their contents: a new build is a new worker, which keeps the new shell and drops the old one.
+ */
+function precacheManifest(): Plugin {
+  return {
+    name: "georg-precache",
+    apply: "build",
+    // After Vite has written index.html into the bundle.
+    enforce: "post",
+    generateBundle(_, bundle) {
+      const worker = bundle[SERVICE_WORKER];
+      const shell = bundle["index.html"];
+      if (worker?.type !== "chunk" || shell?.type !== "asset") throw new Error("The app shell was not built.");
+      // A classic worker cannot import: anything shared with the app would become a chunk of its own.
+      if (worker.imports.length > 0) throw new Error("The service worker must not share modules with the app.");
+      const built = Object.keys(bundle)
+        .filter((name) => name.startsWith("assets/") && !EXTRA_FONT.test(name))
+        .sort();
+      const version = createHash("sha256").update(worker.code).update(shell.source).update(built.join());
+      for (const name of SHELL_PUBLIC_FILES) {
+        version.update(readFileSync(path.join(import.meta.dirname, "public", name)));
+      }
+      const files = [BASE, ...[...built, ...SHELL_PUBLIC_FILES].map((name) => `${BASE}${name}`)];
+      worker.code = worker.code.replaceAll(
+        "__GEORG_PRECACHE__",
+        JSON.stringify({ version: version.digest("hex").slice(0, 16), files }),
+      );
+    },
+  };
+}
+
 // The app is served by the Worker under /dashboard (see src/worker/dashboard/dashboard-assets.ts).
 export default defineConfig({
   root: import.meta.dirname,
-  base: "/dashboard/",
-  plugins: [georgDesignSystemFiles(), react(), tailwindcss(), ...(useMockApi ? [mockApi()] : [])],
+  base: BASE,
+  plugins: [georgDesignSystemFiles(), react(), tailwindcss(), precacheManifest(), ...(useMockApi ? [mockApi()] : [])],
   build: {
     outDir: "../dist/dashboard",
     emptyOutDir: true,
@@ -43,6 +83,16 @@ export default defineConfig({
     assetsInlineLimit: 0,
     modulePreload: { polyfill: false },
     sourcemap: false,
+    rolldownOptions: {
+      input: {
+        index: path.join(import.meta.dirname, "index.html"),
+        "service-worker": path.join(import.meta.dirname, "src/service-worker.ts"),
+      },
+      output: {
+        // The worker keeps one address across versions, where the browser looks for its updates.
+        entryFileNames: ({ name }) => (name === "service-worker" ? SERVICE_WORKER : "assets/[name]-[hash].js"),
+      },
+    },
   },
   // `pnpm dashboard:preview` checks the production build under the Worker's real policy.
   preview: { headers: { "Content-Security-Policy": DASHBOARD_CONTENT_SECURITY_POLICY } },

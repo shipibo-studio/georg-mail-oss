@@ -2,7 +2,7 @@ import "@fontsource-variable/stack-sans-notch";
 import "@fontsource-variable/geist";
 import "@fontsource-variable/geist-mono";
 import "./styles.css";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -10,7 +10,9 @@ import { ApiError, SessionExpiredError } from "./api/client";
 import { App } from "./components/App";
 import { ToastProvider } from "./components/Toasts";
 import { TooltipProvider } from "./components/Tooltip";
+import { EditionGate } from "./editions/gate";
 import { I18nProvider } from "./i18n/I18nProvider";
+import { registerServiceWorker, syncFrameColor, watchInstallOffer } from "./lib/pwa";
 import { installClickSounds } from "./lib/sounds";
 
 const queryClient = new QueryClient({
@@ -25,7 +27,15 @@ const queryClient = new QueryClient({
   },
 });
 
+// The query client assumes a connection until an event says otherwise; the installed app can open
+// without one, and its first questions must wait for it instead of failing.
+onlineManager.setOnline(navigator.onLine);
+
 installClickSounds();
+watchInstallOffer();
+syncFrameColor();
+// Built only: `vite dev` serves modules a worker must not keep.
+if (import.meta.env.PROD) registerServiceWorker();
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing #root element");
@@ -38,7 +48,9 @@ createRoot(root).render(
         <I18nProvider>
           <ToastProvider>
             <TooltipProvider>
-              <App />
+              <EditionGate>
+                <App />
+              </EditionGate>
             </TooltipProvider>
           </ToastProvider>
         </I18nProvider>

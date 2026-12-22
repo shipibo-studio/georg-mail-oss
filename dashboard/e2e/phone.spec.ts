@@ -228,7 +228,7 @@ test("a preference changed on a phone is saved for every device", async ({ page 
   await openInbox(page);
   await goTo(page, "Settings");
   const saved = page.waitForRequest(
-    (request) => request.method() === "PUT" && request.url().endsWith("/dashboard/api/mailbox/preferences"),
+    (request) => request.method() === "PUT" && request.url().endsWith("/dashboard/api/preferences"),
   );
   await page.getByRole("dialog", { name: "Settings" }).getByLabel("Time format").selectOption("12h");
   expect((await saved).postDataJSON()).toMatchObject({ clock: "12h" });
@@ -279,4 +279,13 @@ test("signing out from the Settings sheet takes a press and hold", async ({ page
   await page.mouse.down();
   await page.waitForURL(/\/cdn-cgi\/access\/logout$/);
   await page.mouse.up();
+});
+
+test("the Original tab shows a message's headers on a phone", async ({ page }) => {
+  await openInbox(page);
+  await row(page, "Your verification code").tap();
+  await page.getByRole("tab", { name: "Original" }).tap();
+  await expect(page.getByRole("region", { name: "Headers" })).toContainText("Subject: Your verification code");
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
 });

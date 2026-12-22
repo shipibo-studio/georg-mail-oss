@@ -43,6 +43,11 @@ export function formatFullDate(iso: string, locale: Locale, clock: Clock = DEFAU
   }).format(new Date(iso));
 }
 
+/** "December 17, 2026": a day, with no time, for dates such as when a plan renews. */
+export function formatDay(iso: string, locale: Locale): string {
+  return new Intl.DateTimeFormat(locale, { dateStyle: "long" }).format(new Date(iso));
+}
+
 /** A sample afternoon time in the given clock ("14:30", "2:30 PM"), to show the choice in Settings. */
 export function sampleTime(locale: Locale, clock: Clock): string {
   return new Intl.DateTimeFormat(locale, { timeStyle: "short", hourCycle: hourCycleOf(clock) }).format(

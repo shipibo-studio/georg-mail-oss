@@ -20,6 +20,7 @@ import { HeaderBlockCollector } from "./header-block";
 import { type ParsedEmail, parseEmail } from "./parse-email";
 import { isVerifiedSender, parseAuthenticationResults } from "./sender-authentication";
 import { senderRuleFor } from "./sender-rules";
+import { classifySensitive, type SensitiveKind } from "./sensitive-mail";
 import { spamReasonFor } from "./spam-verdict";
 
 export type RejectionReason =
@@ -101,6 +102,8 @@ export interface StoredMessage {
   codes: string[];
   extractedByAi: boolean;
   risk: MessageRisk;
+  /** A password reset or security notice, whose codes are withheld from agents. */
+  sensitivity: SensitiveKind | null;
   attachmentCount: number;
   receivedAt: number;
 }
@@ -239,6 +242,7 @@ export function emptyParsedEmail(): ParsedEmail {
     textBody: null,
     htmlBody: null,
     authenticationResults: null,
+    autoSubmitted: false,
     codes: [],
     links: [],
     attachments: [],
@@ -403,6 +407,8 @@ export async function receiveEmail(
       })
     : null;
 
+  const sensitivity = classifySensitive({ subject: parsed.subject, text: content.safeText ?? content.text, links });
+
   const messageRow = db.insert(messages).values({
     id: messageId,
     inboxId: inbox.id,
@@ -418,6 +424,8 @@ export async function receiveEmail(
     htmlBody: content.html,
     safeText: content.safeText,
     authentication,
+    autoSubmitted: parsed.autoSubmitted,
+    sensitivity,
     risk,
     bodyTruncated: content.truncated,
     codes,
@@ -486,6 +494,7 @@ export async function receiveEmail(
             codes,
             extractedByAi,
             risk,
+            sensitivity,
             attachmentCount: parsed.attachments.length,
             receivedAt: now,
           },

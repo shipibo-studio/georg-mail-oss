@@ -2,7 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 // Browser tests of the dashboard: the production build, served under the Worker's real
 // Content-Security-Policy (vite preview), against the in-memory API (dashboard/mock).
-const PORT = 4317;
+// Each server has its own in-memory mailbox: parts of the suite can run at once on different ports.
+const PORT = Number(process.env.GEORG_E2E_PORT ?? 4317);
 
 export default defineConfig({
   testDir: "./e2e",
@@ -17,12 +18,20 @@ export default defineConfig({
     locale: "en-US",
     timezoneId: "America/Santiago",
     trace: "retain-on-failure",
+    // The service worker would answer some requests of the page itself; only its own tests allow it.
+    serviceWorkers: "block",
+    // The tour starts by itself for someone new; every test starts as someone who has seen it,
+    // so it does not cover the screen. The tour's own tests start without this.
+    storageState: {
+      cookies: [],
+      origins: [{ origin: `http://localhost:${PORT}`, localStorage: [{ name: "georg.tour.seen", value: "1" }] }],
+    },
   },
   projects: [
     {
       name: "desktop",
       // edition.spec.ts and phone-edition.spec.ts exist only in the open-source export.
-      testMatch: /\/(mail|workspace|edition)\.spec\.ts$/,
+      testMatch: /\/(mail|workspace|edition|pwa)\.spec\.ts$/,
       use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } },
     },
     {
