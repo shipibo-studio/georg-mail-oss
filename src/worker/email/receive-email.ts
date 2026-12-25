@@ -24,12 +24,7 @@ import { classifySensitive, type SensitiveKind } from "./sensitive-mail";
 import { spamReasonFor } from "./spam-verdict";
 
 export type RejectionReason =
-  | "unknown_recipient"
-  | "too_large"
-  | "mailbox_full"
-  | "over_quota"
-  | "rate_limited"
-  | "temporary_failure";
+  "unknown_recipient" | "too_large" | "mailbox_full" | "over_quota" | "rate_limited" | "temporary_failure";
 
 const SMTP_REPLIES: Record<RejectionReason, string> = {
   unknown_recipient: "550 5.1.1 Mailbox unavailable",

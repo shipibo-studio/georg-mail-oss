@@ -1,5 +1,5 @@
 {
-  "version": "0.5.0",
+  "version": "0.5.1",
   "files": {
     ".dev.vars.example": {
       "sha": "61d5cc29e956c6899fb6bc45e4b89a7596da81aa",
@@ -46,7 +46,7 @@
       "mode": "100644"
     },
     "biome.json": {
-      "sha": "4ecb2f398ca8bc94c74d7803d524da1cdd0a78a0",
+      "sha": "b5c0821eea256ef77b043b9fcc767ac3bae76aaf",
       "mode": "100644"
     },
     "dashboard/e2e/edition.spec.ts": {
@@ -242,7 +242,7 @@
       "mode": "100644"
     },
     "dashboard/src/georg-ds.d.ts": {
-      "sha": "b5bea1e284d6b458b33510754a810ba092b3988c",
+      "sha": "c7ce861cd393503ad151bdc46fca6d5954476eb5",
       "mode": "100644"
     },
     "dashboard/src/i18n/I18nProvider.tsx": {
@@ -326,7 +326,7 @@
       "mode": "100644"
     },
     "dashboard/src/lib/route.ts": {
-      "sha": "cd6e0907bb88c95ef69b383375ae7442878b2651",
+      "sha": "d0d6732d47951a641084d8c8ecec62010a0e4178",
       "mode": "100644"
     },
     "dashboard/src/lib/sender-authentication.ts": {
@@ -402,7 +402,7 @@
       "mode": "100644"
     },
     "dashboard/test/media.test.ts": {
-      "sha": "d11d5048312739710713f284b1e7b146ec19c33a",
+      "sha": "1bdbe780b83117c578e3b0fb202f6f85ef92caea",
       "mode": "100644"
     },
     "dashboard/test/message-source.test.ts": {
@@ -438,7 +438,7 @@
       "mode": "100644"
     },
     "dashboard/test/theme.test.ts": {
-      "sha": "99f3036a6bb9701d2030fd75c3e1d9c1b144dff1",
+      "sha": "ccf1a8b24eee6ea3cd036b8bf2e679b108a3dade",
       "mode": "100644"
     },
     "dashboard/tsconfig.json": {
@@ -898,11 +898,11 @@
       "mode": "100644"
     },
     "package.json": {
-      "sha": "f5552dc27392f8c86c7e42b927c5c57f98e0ed90",
+      "sha": "16e4214c6b0b8824960b97c0d00551d726d2d688",
       "mode": "100644"
     },
     "pnpm-lock.yaml": {
-      "sha": "369d7c0fdb031d210ae117fcaf55df67b23a7227",
+      "sha": "8666fbb699ea3a45b3a61bd30674eea02fe66f17",
       "mode": "100644"
     },
     "pnpm-workspace.yaml": {
@@ -922,7 +922,7 @@
       "mode": "100644"
     },
     "src/worker/config.ts": {
-      "sha": "16a3a0bcd85b8e996b9d4f27a06c0b9cc1c719b0",
+      "sha": "a5a5af7475f180d1a9aef057a1291d6fbf558a4d",
       "mode": "100644"
     },
     "src/worker/crypto.ts": {
@@ -1038,7 +1038,7 @@
       "mode": "100644"
     },
     "src/worker/email/receive-email.ts": {
-      "sha": "f8382da87900623ffe02921dbf10f48167ee21cc",
+      "sha": "40a9058c63f4ce36200a1e40aedaf149c1bbb497",
       "mode": "100644"
     },
     "src/worker/email/risk-signals.ts": {
@@ -1190,7 +1190,7 @@
       "mode": "100644"
     },
     "src/worker/worker-configuration.d.ts": {
-      "sha": "b27b1dff94eb16fa985d4e272578aa5a091acdd2",
+      "sha": "306d3b973838c6429d4d44f800031955c7ac0f94",
       "mode": "100644"
     },
     "test/access-session.ts": {
@@ -1226,7 +1226,7 @@
       "mode": "100644"
     },
     "test/e2e/personal-mailbox.test.ts": {
-      "sha": "632e6fcb95abe5d8f3657d750c792d7efc066931",
+      "sha": "79fb117d0935a7a98f9861b7939396c00ea541f2",
       "mode": "100644"
     },
     "test/e2e/preferences.test.ts": {

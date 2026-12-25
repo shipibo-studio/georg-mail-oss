@@ -3,6 +3,12 @@ import { createRoot } from "react-dom/client";
 import { describe, expect, test } from "vitest";
 import { isSwipeBack, isSwipeDown, PHONE_QUERY, useIsPhone } from "../src/lib/media";
 
+/** Records what the hook answers on every render. */
+function Probe({ seen }: { seen: boolean[] }) {
+  seen.push(useIsPhone());
+  return null;
+}
+
 describe("swipe gestures", () => {
   test.each([
     [120, 0, true],
@@ -35,12 +41,8 @@ describe("useIsPhone", () => {
     }) as unknown as typeof window.matchMedia;
 
     const seen: boolean[] = [];
-    function Probe() {
-      seen.push(useIsPhone());
-      return null;
-    }
     const root = createRoot(document.createElement("div"));
-    act(() => root.render(createElement(Probe)));
+    act(() => root.render(createElement(Probe, { seen })));
     expect(seen.at(-1)).toBe(false);
     expect(queries).toContain(PHONE_QUERY);
 

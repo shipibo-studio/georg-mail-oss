@@ -14,15 +14,7 @@
 export const FOLDERS = ["inbox", "sent", "drafts", "archive", "spam", "trash"] as const;
 export type Folder = (typeof FOLDERS)[number];
 export type Section =
-  | "mail"
-  | "projects"
-  | "keys"
-  | "mcp"
-  | "ai"
-  | "webhooks"
-  | "notify"
-  | "activity"
-  | "notifications";
+  "mail" | "projects" | "keys" | "mcp" | "ai" | "webhooks" | "notify" | "activity" | "notifications";
 
 export type Route =
   | { section: "mail"; folder: Folder; messageId: string | null; query?: string }

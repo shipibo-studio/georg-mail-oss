@@ -12,7 +12,10 @@
       "!migrations/meta",
       "!docs",
       "!dashboard/public/georg-theme.js",
-      "!vendor"
+      "!vendor",
+      "!**/*.md",
+      "!**/*.yaml",
+      "!**/*.yml"
     ]
   },
   "formatter": {

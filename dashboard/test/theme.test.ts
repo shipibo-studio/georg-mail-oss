@@ -5,6 +5,12 @@ import { useGeorgTheme } from "../src/lib/theme";
 
 type State = { pref: "system" | "light" | "dark"; theme: "light" | "dark"; accent: "purple" | "green" };
 
+/** Records what the hook answers on every render. */
+function Probe({ seen }: { seen: State[] }) {
+  seen.push(useGeorgTheme() as State);
+  return null;
+}
+
 function installFakeTheme(initial: State) {
   let state = initial;
   const listeners = new Set<(next: State) => void>();
@@ -30,13 +36,9 @@ describe("useGeorgTheme", () => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     const change = installFakeTheme({ pref: "system", theme: "light", accent: "purple" });
     const seen: State[] = [];
-    function Probe() {
-      seen.push(useGeorgTheme() as State);
-      return null;
-    }
     const root = createRoot(document.createElement("div"));
-    act(() => root.render(createElement(Probe)));
-    act(() => root.render(createElement(Probe)));
+    act(() => root.render(createElement(Probe, { seen })));
+    act(() => root.render(createElement(Probe, { seen })));
     expect(seen.at(-1)).toEqual({ pref: "system", theme: "light", accent: "purple" });
     expect(seen.at(-1)).toBe(seen.at(-2));
 

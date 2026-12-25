@@ -6,16 +6,7 @@ declare module "@shipibo-studio/georg-ds/georg-motion.mjs" {
     readonly damping: number;
   }
   type SpringName =
-    | "selection"
-    | "nav"
-    | "overlay"
-    | "sheet"
-    | "panel"
-    | "list"
-    | "chip"
-    | "pop"
-    | "playful"
-    | "progress";
+    "selection" | "nav" | "overlay" | "sheet" | "panel" | "list" | "chip" | "pop" | "playful" | "progress";
   export const EASE_OUT: readonly [number, number, number, number];
   export const EASE_SPRING: readonly [number, number, number, number];
   export const DURATION: {

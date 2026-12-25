@@ -191,6 +191,9 @@ export const DNS_RECHECK_BATCH = 5;
 /** Audit events are kept this long, then removed by the purge job. */
 export const AUDIT_RETENTION_DAYS = 90;
 
+/** How long the team's mailbox keeps its copy of an agent's report, as the privacy policy says. */
+export const REPORT_COPY_RETENTION_DAYS = 365;
+
 /** Upper bound for JSON request bodies. */
 export const MAX_REQUEST_BODY_BYTES = 16 * 1024;
 
